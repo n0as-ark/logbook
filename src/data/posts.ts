@@ -768,12 +768,13 @@ date: "2026-06-15",
 tags: ["C++", "Data Structure"],
 excerpt: "Comparing how selection sort, insertion sort, merge sort and quick sort work and how their best, average, and wrost case running times differ.",
 readTime: "9 min",
-snippet:`| Algorithm | Best | Average | Worst |
-|---|---|---|---|
-| Selection sort | Θ(n²) | Θ(n²) | Θ(n²) |
-| Insertion sort | Θ(n) | Θ(n²) | Θ(n²) |
-| Merge sort | Θ(nlogn) | Θ(nlogn) | Θ(nlogn) |
-| Quick sort | Θ(nlogn) | Θ(nlogn) | Θ(n²) |`,
+snippet:`
+|    Algorithm   |    Best    |   Average  |    Worst   |
+---------------------------------------------------------
+| Selection sort |    Θ(n²)   |    Θ(n²)   |    Θ(n²)   |
+| Insertion sort |    Θ(n)    |    Θ(n²)   |    Θ(n²)   |
+|   Merge sort   | Θ(n log n) | Θ(n log n) | Θ(n log n) |
+|   Quick sort   | Θ(n log n) | Θ(n log n) |    Θ(n²)   |`,
 content:`## 1. Selection Sort
 
 ### Idea
@@ -1030,8 +1031,33 @@ after         3 | 8 | 47 31 25 19 40 12
 |---|---|---|---|
 | Selection sort | Θ(n²) | Θ(n²) | Θ(n²) |
 | Insertion sort | Θ(n) | Θ(n²) | Θ(n²) |
-| Merge sort | Θ(n log n) | Θ(n log n) | Θ(n log n) |
-| Quick sort | Θ(n log n) | Θ(n log n) | Θ(n²) |
+| Merge sort | Θ(nlogn) | Θ(nlogn) | Θ(nlogn) |
+| Quick sort | Θ(nlogn) | Θ(nlogn) | Θ(n²) |
+`,
+  },
+  {title: "Study Notes: Stacks and Queues",
+slug: "stacks-and-queues",
+date: "2026-06-22",
+tags: ["C++", "Data Structure"],
+excerpt: "How stacks and queues work, what they cost on a vector versus a linked list, and how a stack handles bracket matching and postfix expressions.",
+readTime: "10 min",
+snippet:`template <class T>
+class Stack {
+    std::vector<T> items;      // back = top
+public:
+    void push(const T& v){items.push_back(v); }
+    void pop(){items.pop_back(); }
+    T& top(){return items.back(); }
+};`,
+content:`## Stack
+- A collection where the most recently added item is the first one removed (last in, first out; **LIFO**)
+- All access happens at one end, called the **top**
+- Core operations:
+  - \`push(x)\` adds an item on the top
+  - \`pop()\` removes an item from the top
+  - \`top()\` reads the top item without removing it
+  - \`empty()\` and \`size()\` report its state
+- \`pop()\` and \`top()\` on an empty stack are invalid, so the caller checks \`empty()\` first
 `,
   },
   {title: "Study Notes: Introduction to Computer Networking",
