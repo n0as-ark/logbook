@@ -1050,6 +1050,7 @@ public:
     T& top(){return items.back(); }
 };`,
 content:`## Stack
+
 - A collection where the most recently added item is the first one removed (last in, first out; **LIFO**)
 - All access happens at one end, called the **top**
 - Core operations:
@@ -1058,6 +1059,51 @@ content:`## Stack
   - \`top()\` reads the top item without removing it
   - \`empty()\` and \`size()\` report its state
 - \`pop()\` and \`top()\` on an empty stack are invalid, so the caller checks \`empty()\` first
+
+### Storage choices
+
+- Vector:
+  - The back of the vector acts as the top
+  - \`push_back\` and \`pop_back\` are fast, with \`push_back\` occasionally copying everything into a larger array
+  - Memory stays compact
+- Linked list:
+  - The head (or tail) acts as the top
+  - Every operation touches a single node, so no copying is ever needed
+  - Each item carries extra pointer overhead
+- Both choices give the same interface, so the rest of a program does not depend on the choice
+
+| Operation | Vector | Linked list |
+|---|---|---|
+| \`push\` | Θ(1) amortized | Θ(1) |
+| \`pop\` | Θ(1) | Θ(1) |
+| \`top\` | Θ(1) | Θ(1) |
+| \`empty\`, \`size\` | Θ(1) | Θ(1) |
+
+### Amortized cost of \`push\` on a vector (**Θ(1) amortized**)
+
+- A push usually writes one slot, but when the array is full, it allocates a bigger one and copies every item
+- If the capacity doubles each time, copies happen at sizes 1, 2, 4, 8, ... n
+- Total copying over n pushes is at most 1 + 2 + 4 + ... + n < 2n
+- Spread over n pushes, that is less than 2 extra copies per push, so the average cost is Θ(1)
+
+### Code
+
+\`\`\`c++
+template <class T>
+class Stack {
+    std::vector<T> items;                              // the back of the vector is the top of the stack
+public:
+    void push(const T& value) { items.push_back(value); }
+    void pop() { items.pop_back(); }                   // caller must check empty() first
+    T& top() { return items.back(); }                  // caller must check empty() first
+    bool empty() const { return items.empty(); }
+    int size() const { return static_cast<int>(items.size()); }
+    void clear() { items.clear(); }
+};
+\`\`\`
+
+- Vector storage with the back as the top, so \`top()\` returns \`back()\`
+- \`std::vector\` grows by itself, so no capacity handling is needed
 `,
   },
   {title: "Study Notes: Introduction to Computer Networking",
