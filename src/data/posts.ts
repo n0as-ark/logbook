@@ -1079,7 +1079,7 @@ content:`## Stack
 | \`top\` | Θ(1) | Θ(1) |
 | \`empty\`, \`size\` | Θ(1) | Θ(1) |
 
-### Amortized cost of \`push\` on a vector (**Θ(1) amortized**)
+### Amortized cost of \`push\` on a vector (Θ(1) amortized)
 
 - A push usually writes one slot, but when the array is full, it allocates a bigger one and copies every item
 - If the capacity doubles each time, copies happen at sizes 1, 2, 4, 8, ... n
@@ -1104,6 +1104,177 @@ public:
 
 - Vector storage with the back as the top, so \`top()\` returns \`back()\`
 - \`std::vector\` grows by itself, so no capacity handling is needed
+
+## Stack Application
+
+### 1. Bracket matching
+
+- Goal: check that every opening bracket has a closing bracket of the same kind, in the correct nesting order
+- Each opening bracket is pushed, and each closing bracket is compared with the popped top
+- Unbalanced when:
+  - a closing bracket finds an empty stack
+  - the popped bracket is of a different kind
+  - opening brackets remain after the last character
+
+#### Code
+
+\`\`\`c++
+bool is_balanced(const std::string& text) {
+    Stack<char> opens;                                 // opening brackets still waiting to be closed
+    for (char ch : text) {
+        if (ch == '(' || ch == '[' || ch == '{') {
+            opens.push(ch);                            // remember every opening bracket
+        } else if (ch == ')' || ch == ']' || ch == '}') {
+            if (opens.empty()) return false;           // a closing bracket with nothing open
+            char open = opens.top();
+            opens.pop();
+            bool matches = (open == '(' && ch == ')') ||
+                           (open == '[' && ch == ']') ||
+                           (open == '{' && ch == '}');
+            if (!matches) return false;                // wrong kind of closing bracket
+        }
+    }
+    return opens.empty();                              // leftover opening brackets mean unbalanced
+}
+\`\`\`
+
+### 2. Infix to postfix conversion
+
+- Infix puts the operator between its operands (\`a+b\`) and needs precedence rules and parentheses
+- Postfix puts it after them (\`ab+\`), which fixes the evaluation order with no parentheses
+- Operands keep their order, so only the operators are rearranged, using a stack
+- Scan left to right:
+  - an operand goes to the output
+  - a \`(\` is pushed
+  - a \`)\` pops operators to the output until the \`(\`, which is then dropped
+  - an operator first pops stacked operators of equal or higher precedence to the output, then is pushed
+  - at the end, the remaining stack is popped to the output
+- Popping on equal precedence keeps \`8-3-2\` left to right (\`83-2-\`)
+
+#### Example
+
+Input \`(9-4)*3+8/2\`
+
+\`\`\`
+token | stack  | output
+------+--------+----------
+  (   | (      |
+  9   | (      | 9
+  -   | ( -    | 9
+  4   | ( -    | 9 4
+  )   |        | 9 4 -        flush to the '('
+  *   | *      | 9 4 -
+  3   | *      | 9 4 - 3
+  +   | +      | 9 4 - 3 *    * outranks +, popped first
+  8   | +      | 9 4 - 3 * 8
+  /   | + /    | 9 4 - 3 * 8  / outranks +, so + stays
+  2   | + /    | 9 4 - 3 * 8 2
+ end  |        | 9 4 - 3 * 8 2 / +
+\`\`\`
+
+Result: \`94-3*82/+\`
+
+### 3. Postfix evaluation
+
+- Scan left to right with a stack of values
+  - an operand is pushed
+  - an operator pops two values, combines them, and pushes the result
+- The first value popped is the right operand and the next is the left, which matters for \`-\` and \`/\`
+- One value remains at the end, the answer
+
+#### Example
+
+Input \`94-3*82/+\`
+
+\`\`\`
+token | stack (bottom -> top)
+------+----------------------
+  9   | 9
+  4   | 9 4
+  -   | 5            9 - 4
+  3   | 5 3
+  *   | 15           5 * 3
+  8   | 15 8
+  2   | 15 8 2
+  /   | 15 4          8 / 2
+  +   | 19           15 + 4
+\`\`\`
+
+### Cost analysis
+
+- Every character is pushed at most once and popped at most once, with Θ(1) per stack operation
+- Bracket matching, infix to postfix conversion and postfix evaluation therefore each run in Θ(n) time for an input of n characters
+- Extra space is Θ(n) in the worst case, such as a long run of opening brackets
+
+## Queue
+
+- A collection where the item that has waited longest is the first one removed (first in, first out; **FIFO**)
+- Items join at the back and leave from the front
+- Core operations:
+  - \`enqueue(x)\` adds an item at the back
+  - \`dequeue()\` removes an item at the front
+  - \`front()\` reads the front item
+  - \`empty()\` and \`size()\` report its state
+- \`dequeue()\` and \`front()\` on an empty queue are invalid, so the caller checks \`empty()\` first
+
+### Storage choices
+
+- Fixed array or vector, front at index 0:
+  - \`enqueue\` is cheap
+  - \`dequeue\` shifts every remaining item one slot left, which costs Θ(n)
+- Array with a moving front index:
+  - \`dequeue\` only advances the index, which is cheap
+  - The slots before the front are never reused, so space is wasted as the queue moves forward
+  - Reusing them needs wrap-around logic (a circular buffer)
+- Linked list:
+  - \`enqueue\` adds a node at the tail and \`dequeue\` removes the node at the head
+  - Both are Θ(1) with no shifting and no wasted slots
+  - This needs a pointer to the tail, which \`std::list\` already provides
+
+| Operation | Vector (front at index 0) | Linked list |
+|---|---|---|
+| \`enqueue\` | Θ(1) amortized | Θ(1) |
+| \`dequeue\` | Θ(n) | Θ(1) |
+| \`front\` | Θ(1) | Θ(1) |
+| \`empty\`, \`size\` | Θ(1) | Θ(1) |
+
+### Code
+
+\`\`\`c++
+template <class T>
+class Queue {
+    std::list<T> items;                                // the front of the list is the front of the queue
+public:
+    void enqueue(const T& value) { items.push_back(value); }   // join at the back
+    void dequeue() { items.pop_front(); }                      // leave from the front
+    T& front() { return items.front(); }
+    bool empty() const { return items.empty(); }
+    int size() const { return static_cast<int>(items.size()); }
+    void clear() { items.clear(); }
+};
+\`\`\`
+
+- \`std::list\` is a doubly linked list, so both ends are reachable in Θ(1)
+
+### Typical uses
+
+- Processing requests in arrival order, such as print jobs or network packets waiting for a link
+- Buffers between a producer and a consumer that run at different speeds
+
+## Key Points
+
+- Stack: last in, first out (LIFO)
+- Queue: first in, first out (FIFO)
+- Both interfaces are nearly identical, and only the end where items are removed differs
+- Stack on a vector or a linked list gives Θ(1) per operation (amortized for the vector)
+- Queue on a linked list gives Θ(1) per operation, while a plain vector makes \`dequeue\` Θ(n)
+- A stack reverses the order of what it receives, which is what bracket matching, postfix conversion and postfix evaluation rely on
+- Each stack-based scan over n characters runs in Θ(n) time
+
+| Structure | Order | Add | Remove | Good storage |
+|---|---|---|---|---|
+| Stack | LIFO | \`push\` on top | \`pop\` from top | vector or linked list |
+| Queue | FIFO | \`enqueue\` at back | \`dequeue\` from front | linked list |
 `,
   },
   {title: "Study Notes: Introduction to Computer Networking",
