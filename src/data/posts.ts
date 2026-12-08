@@ -1116,7 +1116,7 @@ public:
   - the popped bracket is of a different kind
   - opening brackets remain after the last character
 
-#### Code
+### Code
 
 \`\`\`c++
 bool is_balanced(const std::string& text) {
@@ -1151,7 +1151,7 @@ bool is_balanced(const std::string& text) {
   - at the end, the remaining stack is popped to the output
 - Popping on equal precedence keeps \`8-3-2\` left to right (\`83-2-\`)
 
-#### Example
+### Example
 
 Input \`(9-4)*3+8/2\`
 
@@ -1182,7 +1182,7 @@ Result: \`94-3*82/+\`
 - The first value popped is the right operand and the next is the left, which matters for \`-\` and \`/\`
 - One value remains at the end, the answer
 
-#### Example
+### Example
 
 Input \`94-3*82/+\`
 
