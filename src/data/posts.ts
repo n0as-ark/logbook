@@ -1277,7 +1277,7 @@ public:
 | Queue | FIFO | \`enqueue\` at back | \`dequeue\` from front | linked list |
 `,
   },
-  {title: "Trees and Binary Search Trees",
+  {title: "Study Notes: Trees and Binary Search Trees",
 slug: "trees-and-binary-search-trees",
 date: "2026-06-28",
 tags: ["Data Structure", "C++"],
@@ -1586,7 +1586,7 @@ insert 5, 10, 15, 20, 25 in order
 | Any traversal | Θ(n) | Θ(n) |
 `,
   },
-  {title: "Balanced Binary Search Trees",
+  {title: "Study Notes: Balanced Binary Search Trees",
 slug: "balanced-binary-search-trees",
 date: "2026-06-28",
 tags: ["Data Structure", "Algorithms", "C++"],
