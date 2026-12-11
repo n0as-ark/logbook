@@ -1277,6 +1277,637 @@ public:
 | Queue | FIFO | \`enqueue\` at back | \`dequeue\` from front | linked list |
 `,
   },
+  {title: "Trees and Binary Search Trees",
+slug: "trees-and-binary-search-trees",
+date: "2026-06-28",
+tags: ["Data Structure", "C++"],
+excerpt: "How binary search trees store, search and remove items, how the main traversals work, and why a plain BST degrades on sorted input.",
+readTime: "8 min",
+snippet: `Node* insert_key(Node* root, int key) {
+if (root == nullptr) return new Node(key);
+if (key < root->key)
+    root->left = insert_key(root->left, key);
+else
+    root->right = insert_key(root->right, key);
+return root;
+}`,
+content: `# Trees and Binary Search Trees
+
+## 1. Tree Basics
+
+- A tree stores items in a hierarchy of nodes
+- Every node **has exactly one parent**, except the root at the top, which has none
+- A node may have any number of children, including none
+- The whole tree is reached through **a single pointer to the root**
+- Most tree algorithms are naturally recursive as each child is the root of a smaller tree itself
+
+\`\`\`
+           root
+          /  |  \\
+         A   B   C        A, B, C are children of root
+        / \\       \\
+       D   E       F      D, E, F are leaves (no children)
+\`\`\`
+
+### Terminology
+
+- Binary tree: every node has at most two children
+- Size: how many nodes the tree holds
+- Depth of a node: number of edges from the root down to that node
+- Height of a node: number of edges on the longest path from it down to a leaf, and the height of the tree is the height of the root
+- Leaf: a node that has nothing below it
+- Full node: a node that has used up every child slot allowed
+- Subtree: a node together with everything below it
+
+\`\`\`
+depth 0:        P          height of the tree = 2
+               / \\
+depth 1:      Q   R
+             /
+depth 2:    S              S is a leaf at depth 2
+\`\`\`
+
+## 2. Binary Search Tree
+
+- A binary search tree (BST) is a binary tree with an ordering rule at every node:
+  - All keys in the left subtree are **smaller** than the node's key
+  - All keys in the right subtree are **larger** (or equal, if duplicates are allowed)
+- Each comparison discards one whole subtree, which is what makes searching fast
+- Suits any items that support a less-than comparison
+- Reading the keys in the right order gives a sorted sequence
+
+\`\`\`
+            44
+          /    \\
+        21      63
+       /  \\    /  \\
+     10   30  57   80
+         /
+       25
+\`\`\`
+
+### Search and insert
+
+- Search: start at the root, go left if the target is smaller, right if larger, stop when it is found or the path runs out
+- Insert: follow the same path until an empty spot appears, and attach the new node there
+- New keys always become leaves, so no existing node moves
+
+### Code
+
+\`\`\`c++
+struct Node {
+    int key;
+    Node* left = nullptr;                              // subtree with smaller keys
+    Node* right = nullptr;                             // subtree with larger or equal keys
+    explicit Node(int k) : key(k) {}
+};
+
+// Inserts key below root and returns the (possibly new) root of that subtree
+Node* insert_key(Node* root, int key) {
+    if (root == nullptr) return new Node(key);         // empty spot found: the new node goes here
+    if (key < root->key) root->left = insert_key(root->left, key);
+    else root->right = insert_key(root->right, key);   // equal keys are sent right
+    return root;
+}
+
+// Walks down one path, so the cost is the height of the tree
+bool contains(const Node* root, int key) {
+    while (root != nullptr && root->key != key) {
+        root = (key < root->key) ? root->left : root->right;   // discard one whole subtree per step
+    }
+    return root != nullptr;
+}
+\`\`\`
+
+- Equal keys are sent right, so duplicates stay allowed
+- \`insert_key\` returns the subtree root so that the caller can re-attach the child pointer, which also handles the empty-tree case
+
+### Cost analysis
+
+- Search and insert follow one root-to-leaf path, so they take Θ(h) time for a tree of height h
+- Balanced shape: h is about log2(n), so the cost is Θ(log n)
+- Worst shape: h reaches n - 1, so the cost is Θ(n)
+
+## 3. Tree Traversals
+
+- A traversal visits every node exactly once, and the orders differ in when the node itself is handled relative to its subtrees
+- Inorder: left subtree -> node -> right subtree (sorted order for a BST)
+- Preorder: node -> left subtree -> right subtree (a parent always appears before its children, useful for copying a tree)
+- Postorder: left subtree -> right subtree -> node (children always appear before their parent, useful for deleting a tree)
+- Level order: depth by depth, top to bottom and left to right (breadth-first)
+- The first three use recursion, and level order uses a queue of nodes that are waiting to be visited
+
+### Example
+
+\`\`\`
+            44
+          /    \\
+        21      63
+       /  \\    /  \\
+     10   30  57   80
+         /
+       25
+\`\`\`
+
+\`\`\`
+inorder     : 10 21 25 30 44 57 63 80
+preorder    : 44 21 10 30 25 63 57 80
+postorder   : 10 25 30 21 57 80 63 44
+level order : 44 21 63 10 30 57 80 25
+\`\`\`
+
+Level order queue (front on the left), tree above
+
+\`\`\`
+visit | queue after adding its children
+------+--------------------------------
+ 44   | 21 63
+ 21   | 63 10 30
+ 63   | 10 30 57 80
+ 10   | 30 57 80
+ 30   | 57 80 25
+ 57   | 80 25
+ 80   | 25
+ 25   |
+\`\`\`
+
+### Code
+
+\`\`\`c++
+void inorder(const Node* n, std::vector<int>& out) {
+    if (n == nullptr) return;
+    inorder(n->left, out);                             // everything smaller first
+    out.push_back(n->key);                             // then this node
+    inorder(n->right, out);                            // then everything larger
+}
+
+void preorder(const Node* n, std::vector<int>& out) {
+    if (n == nullptr) return;
+    out.push_back(n->key);                             // node before its subtrees
+    preorder(n->left, out);
+    preorder(n->right, out);
+}
+
+void postorder(const Node* n, std::vector<int>& out) {
+    if (n == nullptr) return;
+    postorder(n->left, out);
+    postorder(n->right, out);
+    out.push_back(n->key);                             // node after its subtrees
+}
+
+// Visits nodes depth by depth, using a queue of nodes that are waiting their turn
+void level_order(const Node* root, std::vector<int>& out) {
+    if (root == nullptr) return;
+    std::queue<const Node*> waiting;
+    waiting.push(root);
+    while (!waiting.empty()) {
+        const Node* n = waiting.front();
+        waiting.pop();
+        out.push_back(n->key);
+        if (n->left) waiting.push(n->left);            // children join the back of the line
+        if (n->right) waiting.push(n->right);
+    }
+}
+\`\`\`
+
+### Cost analysis
+
+- Each node is visited once, so every traversal takes Θ(n) time
+- Recursive orders use stack space proportional to the height, Θ(h)
+- Level order stores up to one full level of nodes in the queue, which is Θ(n) in the widest case
+
+## 4. Removal
+
+- Removal must keep the ordering rule intact, and the right action depends on how many children the node has
+- No children: the node is detached from its parent (an empty tree results if it was the root)
+- One child: the child takes the removed node's place
+- Two children: the node's key is replaced by a neighbour in sorted order, and that neighbour's node is removed instead
+  - Successor: the smallest key of the right subtree
+  - Predecessor: the largest key of the left subtree
+- A successor has no left child (a predecessor has no right child), so the second removal is always one of the easy cases
+
+### Example
+
+\`\`\`
+            44
+          /    \\
+        21      63
+       /  \\    /  \\
+     10   30  57   80
+         /
+       25
+\`\`\`
+
+\`\`\`
+remove 10 (no children)       remove 30 (one child, 25)
+
+      21                            21
+     /  \\                          /  \\
+   (x)   30                      10    25
+        /
+      25
+
+remove 44 (two children): successor = smallest of right subtree = 57
+
+      44                            57
+     /  \\                          /  \\
+   21    63           -->        21    63      (21 keeps its subtree)
+        /  \\                           \\
+      57    80                          80
+\`\`\`
+
+### Code
+
+\`\`\`c++
+// Removes one node holding key and returns the new root of that subtree
+Node* remove_key(Node* root, int key) {
+    if (root == nullptr) return nullptr;               // key not present
+    if (key < root->key) {
+        root->left = remove_key(root->left, key);
+    } else if (key > root->key) {
+        root->right = remove_key(root->right, key);
+    } else if (root->left == nullptr) {                // no left child: the right subtree (maybe empty) takes over
+        Node* rest = root->right;
+        delete root;
+        return rest;
+    } else if (root->right == nullptr) {               // only a left child: it takes over
+        Node* rest = root->left;
+        delete root;
+        return rest;
+    } else {                                           // two children: borrow the next larger key
+        Node* next = root->right;
+        while (next->left != nullptr) next = next->left;   // smallest key of the right subtree
+        root->key = next->key;
+        root->right = remove_key(root->right, next->key);  // that node has no left child, so this is an easy case
+    }
+    return root;
+}
+\`\`\`
+
+### Cost analysis
+
+- The search for the node plus the successor search together follow at most two paths down the tree, so the cost is Θ(h)
+
+## 5. When a BST Fails
+
+- Search, insert and removal cost Θ(h), which is Θ(log n) only while the tree stays reasonably balanced
+- Keys arriving already sorted always go to the same side, so every node gets just one child
+- The tree turns into a linked list of height n - 1, and every operation costs Θ(n)
+
+\`\`\`
+insert 5, 10, 15, 20, 25 in order
+
+5
+ \\
+  10
+    \\
+     15
+       \\
+        20
+          \\
+           25        height 4 = n - 1
+\`\`\`
+
+- For instance, 1000 sorted keys give a plain BST of height 999
+- Fix: a balanced BST repairs its shape while items are added and removed, so the height stays Θ(log n)
+- Two common designs are AVL trees and red-black trees
+
+## Key Points
+
+- A tree is a hierarchy with one root, and each node has one parent and any number of children
+- A BST keeps smaller keys on the left and larger keys on the right, giving Θ(h) search, insert and remove
+- Inorder traversal of a BST yields sorted order, and level order needs a queue
+- Removal has three cases (no child, one child, two children), and the two-children case swaps in the successor or predecessor
+- Sorted input degrades a plain BST into a list with Θ(n) operations
+
+| Operation | Balanced shape | Worst shape |
+|---|---|---|
+| Search, insert, remove | Θ(log n) | Θ(n) |
+| Any traversal | Θ(n) | Θ(n) |
+`,
+  },
+  {title: "Balanced Binary Search Trees",
+slug: "balanced-binary-search-trees",
+date: "2026-06-28",
+tags: ["Data Structure", "Algorithms", "C++"],
+excerpt: "How AVL and red-black trees keep a binary search tree balanced, using rotations and color rules.",
+readTime: "7 min",
+snippet: `AvlNode* rotate_right(AvlNode* top) {
+  AvlNode* pivot = top->left;
+  top->left = pivot->right;
+  pivot->right = top;
+  refresh(top);
+  refresh(pivot);
+  return pivot;
+}`,
+content: `# Balanced Binary Search Trees
+
+## Why Balancing Is Needed
+
+- A plain BST gives Θ(log n) operations only while its height stays close to log2(n) (i.e., balanced)
+- Sorted input sends every key to the same side, producing a list of height n - 1 with Θ(n) operations
+- A balanced BST does extra work whenever keys are added or removed, so the height stays Θ(log n) for any input order
+- Two common designs:
+  - AVL tree: stores subtree heights and bounds their difference
+  - Red-black tree: colors nodes and enforces color rules
+- Both repair the shape with rotations, which reshape a small part of the tree while keeping the key order intact
+
+## AVL Tree
+
+- A self-balancing BST in which every node stores the height of its own subtree
+- Balance rule: at every node, the **two subtree heights differ by at most 1**
+- An insertion can break the rule only along the path it travelled, so each node on that path is checked on the way back up
+- A violated node is repaired with a rotation, which changes the shape locally while keeping the BST ordering
+
+\`\`\`
+valid (heights differ by <= 1)        invalid (difference of 2)
+
+        40  h=1                              40  h=2
+       /   \\                               /
+     20     60                            20  h=1
+    h=0     h=0                           /
+                                        10  h=0
+\`\`\`
+
+### Rotations
+
+- Single rotation: used when the extra height sits on the outside (left-left or right-right)
+  - Right rotation: the left child moves up, and the old top becomes its right child
+  - Left rotation is the mirror image
+  - The middle subtree changes sides, and that is the only subtree that moves
+- Double rotation: used when the extra height sits on the inside (left-right or right-left)
+  - A first rotation at the child straightens the zigzag into an outside case
+  - A second rotation at the top then fixes the imbalance
+
+\`\`\`
+single (right-right, left rotation)           shape of a rotation
+
+12                 24                          top                pivot
+  \\               /  \\                        /   \\               /    \\
+   24     -->   12    36                  pivot    c    -->     a      top
+     \\                                    /   \\                        /   \\
+      36                                  a     b                      b     c
+                                                  (b changes sides)
+
+double (left-right)
+
+    36              36                24
+   /               /                 /  \\
+ 12        -->   24        -->     12    36
+   \\            /
+    24         12
+  zigzag    left rotation       right rotation
+            at 12               at 36
+\`\`\`
+
+### Code
+
+\`\`\`c++
+struct AvlNode {
+    int key;
+    int height = 0;                                    // height of the subtree rooted here (a leaf is 0)
+    AvlNode* left = nullptr;
+    AvlNode* right = nullptr;
+    explicit AvlNode(int k) : key(k) {}
+};
+
+int ht(const AvlNode* n) { return n ? n->height : -1; }   // an empty subtree has height -1
+
+void refresh(AvlNode* n) { n->height = 1 + std::max(ht(n->left), ht(n->right)); }
+
+// The left child becomes the top, and the old top becomes its right child
+AvlNode* rotate_right(AvlNode* top) {
+    AvlNode* pivot = top->left;
+    top->left = pivot->right;                          // the middle subtree changes sides
+    pivot->right = top;
+    refresh(top);                                      // lower node first, then the new top
+    refresh(pivot);
+    return pivot;
+}
+
+// Mirror image of rotate_right
+AvlNode* rotate_left(AvlNode* top) {
+    AvlNode* pivot = top->right;
+    top->right = pivot->left;
+    pivot->left = top;
+    refresh(top);
+    refresh(pivot);
+    return pivot;
+}
+\`\`\`
+
+\`\`\`c++
+// Restores the "heights differ by at most 1" rule at n and returns the new top of the subtree
+AvlNode* rebalance(AvlNode* n) {
+    refresh(n);
+    int lean = ht(n->left) - ht(n->right);             // positive: left side is taller
+    if (lean > 1) {
+        if (ht(n->left->left) < ht(n->left->right)) {  // zigzag shape: straighten it first
+            n->left = rotate_left(n->left);
+        }
+        return rotate_right(n);
+    }
+    if (lean < -1) {
+        if (ht(n->right->right) < ht(n->right->left)) {
+            n->right = rotate_right(n->right);
+        }
+        return rotate_left(n);
+    }
+    return n;                                          // already balanced
+}
+
+AvlNode* avl_insert(AvlNode* n, int key) {
+    if (n == nullptr) return new AvlNode(key);
+    if (key < n->key) n->left = avl_insert(n->left, key);
+    else n->right = avl_insert(n->right, key);
+    return rebalance(n);                               // fix every node on the way back up
+}
+\`\`\`
+
+- Heights are stored with an empty subtree as -1 and a leaf as 0
+- Keys are assumed distinct, because rotations can move an equal key to the other side
+- A positive \`lean\` means the left side is taller, so the left child is examined to choose a single or a double rotation
+- Removal reuses \`rebalance\` on the way back up in the same way
+
+### Example
+
+Inserting keys in sorted order stays balanced
+
+\`\`\`
+insert 1..7 in order, a plain BST would reach height 6
+
+after rotations:
+            4
+         /     \\
+       2         6
+      / \\       / \\
+     1   3     5   7          height 2
+\`\`\`
+
+### Cost analysis
+
+- The balance rule keeps the height at Θ(log n)
+- Search is the same as in a BST, Θ(log n)
+- Insertion adds the work of recomputing heights and at most one single or double rotation, so it stays Θ(log n)
+- For instance, 1000 sorted keys give an AVL tree of height 9, compared with 999 for the plain BST
+- Extra space is one height value per node
+
+## Red-Black Tree
+
+- A self-balancing BST in which every node carries a color, either red or black
+- Balance comes from color rules instead of stored heights
+- The four rules:
+  - Each node carries one of two colors, red or black
+  - **The root is black**
+  - **A red node never has a red child**
+  - Every path from the root down to an empty child passes through **an equal count of black nodes**
+- The last two rules together prevent any path from being more than about twice as long as another, so the height stays Θ(log n)
+
+\`\`\`
+          20(B)
+         /     \\
+      10(B)    30(B)
+      /        /
+   5(R)     25(R)
+
+every root-to-empty path holds 2 black nodes, and no red node has a red child
+\`\`\`
+
+### Insertion
+
+- **A new node is always colored red**, because that keeps rule 4 intact
+- Parent is black: nothing else to do
+- Parent is red (two reds in a row), and the uncle (parent's sibling) is black, where an empty child counts as black:
+  - Straight line (new node, parent and grandparent lean the same way): single rotation at the grandparent
+  - Zigzag (new node is on the inside): double rotation at the grandparent
+  - After the rotation the node on top becomes black and its two children red
+- Parent red and uncle red does not occur if the tree is fixed on the way down:
+  - While searching for the insertion spot, any black node whose children are both red is recolored: it turns red and both children turn black
+  - If that recolored node's parent is red, a rotation follows
+  - The root is turned back to black if needed
+
+### Example
+
+Single rotation (straight line): insert 10, 20, 30
+
+\`\`\`
+10(B)                  20(B)
+   \\                  /     \\
+   20(R)     -->   10(R)    30(R)
+      \\
+      30(R)
+red-red, uncle empty (black)   rotation at 10, then recolor
+\`\`\`
+
+Double rotation (zigzag), step by step: insert 10, 30, 20
+
+\`\`\`
+0) 20 is inserted as a red node, and it sits on the inside of the zigzag
+
+   10(B)           10 = grandparent (GP)
+      \\            30 = parent (P), red
+      30(R)        20 = new node (N), red
+      /            red-red with an empty (black) uncle, so a rotation is needed
+    20(R)
+
+1) first rotation: right rotation at P (30), N moves above its parent
+
+   10(B)
+      \\
+      20(R)
+         \\
+         30(R)     now a straight line
+
+2) second rotation: left rotation at GP (10), N moves above the grandparent
+
+       20(R)
+      /     \\
+    10(B)   30(R)
+
+3) recolor: the top node turns black and its two children turn red
+
+       20(B)
+      /     \\
+    10(R)   30(R)
+\`\`\`
+
+The same steps with subtrees (a to e stand for subtrees, possibly empty)
+
+\`\`\`
+start: N is red, it is the inside child of red P, and uncle U is black
+
+            GP(B)
+           /     \\
+        P(R)      U(B)
+       /    \\     /  \\
+      a    N(R)  d    e
+           /  \\
+          b    c
+
+1) left rotation at P: N moves up, P becomes N's left child, and b changes sides
+
+            GP(B)
+           /     \\
+        N(R)      U(B)
+       /    \\     /  \\
+    P(R)     c   d    e
+    /  \\
+   a    b
+
+2) right rotation at GP: N moves up, GP becomes N's right child, and c changes sides
+
+            N(R)
+          /      \\
+       P(R)      GP(B)
+       /  \\      /    \\
+      a    b    c     U(B)
+                      /  \\
+                     d    e
+
+3) recolor: N turns black, P and GP turn red
+
+            N(B)
+          /      \\
+       P(R)      GP(R)
+       /  \\      /    \\
+      a    b    c     U(B)
+                      /  \\
+                     d    e
+\`\`\`
+
+Color flip on the way down: insert 5 into the single rotation result above
+
+\`\`\`
+1) before inserting 5      2) flip colors at 20       3) root turned black,
+                              (black, two red kids)         5 added below 10
+
+      20(B)                      20(R)                       20(B)
+     /     \\                    /     \\                     /     \\
+  10(R)   30(R)              10(B)   30(B)               10(B)   30(B)
+                                                         /
+                                                       5(R)
+\`\`\`
+
+### Cost analysis
+
+- Height stays Θ(log n), so search, insertion and removal take Θ(log n) time
+- Insertion needs at most a few rotations plus recoloring
+- Extra space is one color bit per node
+
+## Key Points
+
+- Balanced BSTs keep the height at Θ(log n), so search, insert and remove stay Θ(log n) for any input order
+- AVL trees store heights and rebalance with single and double rotations so subtree heights differ by at most 1
+- Red-black trees use colors and four rules, and fix violations with recoloring and rotations
+- A rotation changes the local shape only, and the key order stays valid
+
+| Structure | Balance rule | Repair | Height |
+|---|---|---|---|
+| Plain BST | none | none | Θ(log n) to Θ(n) |
+| AVL tree | subtree heights differ by at most 1 | single or double rotation | Θ(log n) |
+| Red-black tree | four color rules | recoloring and rotation | Θ(log n) |
+`,
+  },
   {title: "Study Notes: Introduction to Computer Networking",
   slug: "introduction-to-computer-networking",
   date: "2026-09-01",
