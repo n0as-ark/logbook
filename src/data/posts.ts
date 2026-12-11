@@ -1283,13 +1283,14 @@ date: "2026-06-28",
 tags: ["Data Structure", "C++"],
 excerpt: "How binary search trees store, search and remove items, how the main traversals work, and why a plain BST degrades on sorted input.",
 readTime: "8 min",
-snippet: `Node* insert_key(Node* root, int key) {
-if (root == nullptr) return new Node(key);
-if (key < root->key)
+snippet: `
+Node* insert_key(Node* root, int key) {
+  if (root == nullptr) return new Node(key);
+  if (key < root->key)
     root->left = insert_key(root->left, key);
-else
+  else
     root->right = insert_key(root->right, key);
-return root;
+  return root;
 }`,
 content: `# Trees and Binary Search Trees
 
