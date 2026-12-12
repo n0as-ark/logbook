@@ -1909,6 +1909,256 @@ Color flip on the way down: insert 5 into the single rotation result above
 | Red-black tree | four color rules | recoloring and rotation | Θ(log n) |
 `,
   },
+  {
+    title: "Study Notes: Hash Tables",
+    slug: "hash-tables",
+    date: "2026-06-29",
+    tags: ["Data Structure"],
+    excerpt: "How hash tables find items in constant time, how keys are turned into slot numbers, and how collisions are handled with probing or chaining.",
+    readTime: "9 min",
+    snippet: `home slots:  A->3  B->3  C->4  D->3
+
+insert A:  . . . A . . . .
+insert B:  . . . A B . . .
+insert C:  . . . A B C . .
+insert D:  . . . A B C D .
+           0 1 2 3 4 5 6 7`,
+    content: `# Hash Tables
+
+## How a Hash Table Works
+
+- A hash table stores items in an array and computes each item's position from its key
+- A hash function turns the key into an array index, so insert, find and remove go straight to one slot instead of searching
+- Average cost of insert, find and remove is **Θ(1)**
+- Requirements for the hash function:
+  - **Repeatable**: the same key always gives the same index
+  - **Constant time**: cheap to compute (for keys of bounded size, since reading a long string takes time proportional to its length)
+  - **Limited to the array size**: the result must be a valid slot number
+  - **Equal keys give equal hashes**, while different keys may still share one
+- Cost: Θ(1) for the hash plus Θ(1) for the array access gives Θ(1) overall, provided collisions stay rare
+- Many keys landing on the same slot degrade the cost, up to Θ(n) in the worst case
+
+\`\`\`
+keys                          table (6 slots)
+
+"plum"  --- h = 0 ---->     0 | plum |
+"fig"   --- h = 2 ---->     1 |      |
+"kiwi"  --- h = 5 ---->     2 | fig  |
+                            3 |      |
+                            4 |      |
+                            5 | kiwi |
+
+Is "plum" in the table?  h("plum") = 0, so only slot 0 is checked
+Is "lime" in the table?  h("lime") = 3, slot 3 is empty, so no
+\`\`\`
+
+## Hash Functions
+
+- The mapping from key to index happens in two steps:
+  - **Coding**: change the key's type into an integer
+  - **Compression**: map that integer onto a valid index, 0 to N - 1
+
+### Coding
+
+- **Integer casting**: the leading 8 bytes of the key's memory are read as an integer
+  - Everything after those 8 bytes is ignored
+  - Keys that share their first 8 bytes, such as \`"report-2024-a"\` and \`"report-2024-b"\`, get the same code
+- **Component sum**: the key is split into its parts (bytes, characters) and the parts are added
+  - The order of the parts is lost, so **anagrams always collide**
+- **Polynomial accumulation**: the part at position i is multiplied by base^i before adding, with a base of at least 2
+  - Position now matters, so anagrams get different codes
+- Own classes provide a function that turns their data into an integer
+  - The rule: equal objects must produce equal hashes
+  - In C++ this is done by specializing \`std::hash\` for the class
+  - Mutable keys are risky, because changing a key after insertion changes its hash and the entry can no longer be found
+
+\`\`\`
+characters: s=115  t=116  o=111  p=112
+
+component sum          stop = pots = tops = spot = 454      (all collide)
+
+polynomial, base 3     code = c0 + c1*3 + c2*9 + c3*27
+  stop : 115 + 116*3 + 111*9 + 112*27 = 4486
+  pots : 112 + 111*3 + 116*9 + 115*27 = 4594
+  tops : 116 + 111*3 + 112*9 + 115*27 = 4562
+  spot : 115 + 112*3 + 111*9 + 116*27 = 4582      (all different)
+\`\`\`
+
+### Compression
+
+- A 64-bit code allows about 1.8 x 10^19 values, far too many for an array, so codes must be squeezed into N slots
+- Aim: uniform spread, so keys do not cluster in one region of the table
+- Division method: **index = code mod N**
+  - Spreads random codes well
+  - Biased codes cause many collisions
+- Multiply-add-and-divide (MAD) method: **index = ((a x code + b) mod p) mod N**
+  - p is a prime above the largest possible code
+  - a is a random value in [1, p - 1] and b is a random value in [0, p - 1]
+  - The random multiplier and offset break up regular patterns in the codes
+
+\`\`\`
+N = 10 slots, codes 10, 20, 30, ..., 90 (all multiples of 10)
+
+code | division (mod 10) | MAD, p=101, a=7, b=3
+-----+-------------------+--------------------
+ 10  |        0          |        3
+ 20  |        0          |        2
+ 30  |        0          |        1
+ 40  |        0          |        1
+ 50  |        0          |        0
+ 60  |        0          |        9
+ 70  |        0          |        9
+ 80  |        0          |        8
+ 90  |        0          |        7
+
+division sends all nine codes to slot 0, MAD spreads them over slots 0 to 9
+\`\`\`
+
+## Collision Resolution
+
+- A collision means **two keys with different values land on the same slot**
+- Collisions cannot be avoided in general, because there are more possible keys than slots
+- Load factor = items / slots, and it drives how often collisions happen
+- Two families of fixes:
+  - Open addressing (probing): the colliding key is placed in another free slot of the same array
+  - Separate chaining: each slot holds a list, and colliding keys share it
+
+### Linear Probing
+
+- On a collision at slot i, the slots after it are tried in turn (i + 1, then i + 2, and so on) until a free one appears
+- Search follows the same path: start at the home slot and continue until the key or an empty slot is reached
+- Occupied slots next to each other form long runs (primary clustering), and any key hashing into a run has to walk to its end
+- Removal cannot simply empty a slot, because that would cut the path of keys stored after it
+  - Fix: leave a deleted marker that searches skip over and insertions may reuse
+
+\`\`\`
+8 slots, keys with their home slot:  A->3  B->3  C->4  D->3
+
+insert A: home 3 is free                    . . . A . . . .
+insert B: 3 taken, try 4                    . . . A B . . .
+insert C: 4 taken, try 5                    . . . A B C . .
+insert D: 3, 4, 5 taken, try 6              . . . A B C D .
+                                            0 1 2 3 4 5 6 7
+
+search E (home 3): probes 3, 4, 5, 6, then 7 is empty, so E is absent
+
+remove B: slot 4 gets a deleted marker x    . . . A x C D .
+find C (home 4): slot 4 is x, skip it, slot 5 holds C, found
+if slot 4 had been emptied instead, the search for C would stop at 4 and wrongly report "absent"
+\`\`\`
+
+### Quadratic Probing
+
+- On a collision at slot i, the slots at squared distances from it are tried (i + 1^2, then i + 2^2, and so on)
+- Jumping further each time breaks up the runs of linear probing
+- Keys with the same home slot still follow the identical path (secondary clustering)
+- Searching and removal work as in linear probing, including the deleted markers
+- The table size should be chosen with care (for example a prime kept at most half full), so that the sequence keeps reaching free slots
+
+\`\`\`
+same keys:  A->3  B->3  C->4  D->3
+
+insert A: home 3                            . . . A . . . .
+insert B: 3 taken, 3+1 = 4                  . . . A B . . .
+insert C: 4 taken, 4+1 = 5                  . . . A B C . .
+insert D: 3 taken, 3+1 = 4 taken, 3+4 = 7   . . . A B C . D
+                                            0 1 2 3 4 5 6 7
+\`\`\`
+
+### Separate Chaining
+
+- Every slot stores a list, and a key goes to the end of the list at its home slot
+- Search hashes to the slot, then scans that one list
+- Removal just deletes a node, so no markers are needed
+- A list can grow long if many keys collide, which pushes the cost toward Θ(n)
+- Performance depends on a low load factor, so the table is rehashed into a larger array when the load factor passes a limit or a chain becomes long
+  - Rehashing recomputes the home slot of every item for the new size
+
+\`\`\`
+5 slots, keys with their home slot:  A->2  B->2  C->4  D->2  E->0
+
+0 | E
+1 |
+2 | A -> B -> D          three keys share slot 2
+3 |
+4 | C
+
+search D: hash to slot 2, walk A, B, D     (3 comparisons)
+load factor = 5 items / 5 slots = 1.0
+\`\`\`
+
+### Cost analysis
+
+- Under a low load factor the expected chain or probe length is a small constant, so insert, find and remove take Θ(1) on average
+- Worst case, all keys collide and every operation takes Θ(n)
+
+| Method | Collision rule | Removal | Weakness |
+|---|---|---|---|
+| Linear probing | try i + 1, i + 2, ... | deleted marker | primary clustering |
+| Quadratic probing | try i + 1^2, i + 2^2, ... | deleted marker | secondary clustering |
+| Separate chaining | append to the list at slot i | delete the list node | long chains at high load factor |
+
+## Python Dictionary
+
+- Python's \`dict\` is a hash table
+- Each used slot stores the key, its value and the key's hash
+- Collisions are resolved by open addressing, following a scrambled sequence of slots that depends on all bits of the hash, which avoids the long runs of plain linear probing
+- A slot is in one of three states:
+  - Never used (empty)
+  - In use
+  - Deleted, a marker that searches pass over and that is cleaned up when the table is rebuilt
+- Only immutable types such as numbers, strings and tuples can serve as keys, because the key's hash decides its slot and a changed key would be looked up in the wrong place
+- A class can be used as a key if it defines \`__hash__\` consistently with equality
+
+## Other Uses of Hashing
+
+### Password Storage
+
+- A one-way hash cannot be reversed, so nothing about the original password can be read back from it
+- Passwords should never be stored as text, yet a system still has to check them
+- Method:
+  - At account creation, only a digest of the password is stored
+  - At login, the typed password is hashed and compared with that stored value
+- Weaknesses of a plain hash:
+  - A weak hash function can produce collisions
+  - Short or predictable passwords can be guessed by trying every candidate
+  - Rainbow tables (precomputed lookup tables of hashes) give an attacker a shortcut
+- Better method:
+  - A long random salt is added to each password, and the salt is stored next to the hash
+  - A strong hash such as **SHA-256** is used, which is deliberately costly to compute
+  - Dedicated slow password hashes (bcrypt, Argon2) exist for this job
+- Table hash functions such as \`std::hash\` are built for speed and are not secure
+
+\`\`\`
+sign-up :  password + salt --> hash --> store (salt, hash)
+
+login   :  typed password + stored salt --> hash --> equal to stored hash?
+                                                     yes: access granted
+\`\`\`
+
+### File Confirmation
+
+- A file's hash is published together with the file
+- After downloading, the user hashes the received file, and a matching value means the file was not modified in transit
+
+## Key Points
+
+- A hash table maps a key to an array slot with a hash function, giving Θ(1) average insert, find and remove
+- A good hash gives repeatable results in constant time within the table size, and equal keys must give equal hashes
+- Coding turns a key into an integer (integer casting, component sum, polynomial accumulation), and compression maps it onto the slots (division, MAD)
+- Collisions are unavoidable and are handled by probing (linear, quadratic) or by separate chaining
+- Probing needs deleted markers for removal, and chaining needs a low load factor with rehashing
+- Worst-case cost is Θ(n) when many keys collide
+- Python dictionaries are hash tables, which is why only immutable keys are allowed
+- Cryptographic hashes protect passwords (with a salt) and confirm file integrity
+
+| Part | Options | Purpose |
+|---|---|---|
+| Coding | integer casting, component sum, polynomial | key to integer |
+| Compression | division, MAD | integer to slot |
+| Collision handling | linear probing, quadratic probing, separate chaining | two keys, one slot |
+`,
+  },
   {title: "Study Notes: Introduction to Computer Networking",
   slug: "introduction-to-computer-networking",
   date: "2026-09-01",
