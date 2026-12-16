@@ -4137,13 +4137,13 @@ sudo ufw allow 102/tcp          # S7comm
 sudo ufw allow 502/tcp          # Modbus
 sudo ufw allow 161/udp          # SNMP
 sudo ufw enable`,
-content:`In my Credential Risk Analyzer (CRA) project, I built a tool that scores a password's strength from a defender's perspective, combining entropy with known breach data. Having worked on the defensive side, I wanted to understand the other half of the picture, which is how attacks are actually done, and how to detect them. Specifically, I want to understand how these attacks play out on networked systems, which also reinforces what I'm currently studying for the CompTIA Network+ certification.
+content:`In my [**Credential Risk Analyzer (CRA)**](https://n0as-ark.github.io/logbook/blog/is-a-strong-password-actually-safe) project, I built a tool that scores a password's strength from a defender's perspective, combining entropy with known breach data. Having worked on the defensive side, I wanted to understand the other half of the picture, which is how attacks are actually done, and how to detect them. Specifically, I want to understand how these attacks play out on networked systems, which also reinforces what I'm currently studying for the CompTIA Network+ certification.
 
 Over the next couple of weeks, I will be building the following:
-1. Port scanner --> finds which ports are open on a target machine; this will teach me how attackers discover what's reachable
-2. Packet sniffer --> captures live traffic and decodes it into structured flows
-3. Intrusion Detection System --> watches that traffic and raises an alert when something looks like an attack
-4. Honeypot + analysis --> an internet-exposed decoy that collects real attacks, which I'll use to test my IDS against genuine traffic. I am particularly interested in the attacks on public critical infrastructure, so I chose **Conpot**, which is an ICS/SCADA honeypot that imitates industrial control equipment to attract and observe attackers probing for systems like water utilities.
+1. **Port scanner** --> finds which ports are open on a target machine; this will teach me how attackers discover what's reachable
+2. **Packet sniffer** --> captures live traffic and decodes it into structured flows
+3. **Intrusion Detection System** --> watches that traffic and raises an alert when something looks like an attack
+4. **Honeypot + analysis** --> an internet-exposed decoy that collects real attacks, which I'll use to test my IDS against genuine traffic. I am particularly interested in the attacks on public critical infrastructure, so I chose **Conpot**, which is an ICS/SCADA honeypot that imitates industrial control equipment to attract and observe attackers probing for systems like water utilities.
 
 
 Building these will give me a hands-on view of how attacks are carried out and real practice with networking concepts I had only studied in theory.
@@ -4152,12 +4152,12 @@ As I kick off Day 1 of my projects, I set up Conpot first on a DigitalOcean serv
 
 During the Conpot setup, I configured the firewall to expose only the honeypot ports plus my admin SSH, so no other service on the box is reachable from the outside:
 \`\`\`console
-sudo ufw allow OpenSSH          # port 22 (TCP)
-sudo ufw allow 80/tcp           # HTTP (ordinary web traffic)
-sudo ufw allow 102/tcp          # S7comm
-sudo ufw allow 502/tcp          # Modbus
-sudo ufw allow 161/udp          # SNMP
-sudo ufw enable
+ics-honeypot:~$ sudo ufw allow OpenSSH          # port 22 (TCP)
+ics-honeypot:~$ sudo ufw allow 80/tcp           # HTTP (ordinary web traffic)
+ics-honeypot:~$ sudo ufw allow 102/tcp          # S7comm
+ics-honeypot:~$ sudo ufw allow 502/tcp          # Modbus
+ics-honeypot:~$ sudo ufw allow 161/udp          # SNMP
+ics-honeypot:~$ sudo ufw enable
 \`\`\`
 Note: the reason for opening these five ports specifically is to make my honeypot look like a real, exposed ICS device so the scanners can reach the bait. Port 22 is an exception as it's my private admin entrance.
 
@@ -4185,7 +4185,7 @@ Each line in the above output represents a different fake device:
 
 Among them, \`default\` represents a general Modbus/S7 PLC, which is exactly the kind of controller a water plant uses. So, I copied it to \`~/water-template\` folder that I created in my home directory:
 \`\`\`console
-sudo docker cp conpot:/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/default ~/water-template
+ics-honeypot:~$ sudo docker cp conpot:/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/default ~/water-template
 \`\`\`
 
 Then, in that folder, I updated the default device details to match a typical water treatment controller. I changed its name, vendor, model, and location, as well as the text that appears on its web page and what gets reported over SNMP, Modbus, and S7. I’m not sharing the exact strings here because that could let someone identify my live decoy as a honeypot, which is what I’m trying to avoid with these changes. I’ll share the details after the collection window ends.
@@ -4210,7 +4210,7 @@ Description=Honeypot packet capture
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/tcpdump -i any -n -Z root -C 100 -W 100 -w /home/n0as-ark/captures/honeypot.pcap not port 22
+ExecStart=/usr/bin/tcpdump -i eth0 -n -Z root -G 86400 -w /captures/honeypot-%%Y%%m%%d-%%H%%M%%S.pcap not port 22
 Restart=always
 RestartSec=5
 
