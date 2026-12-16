@@ -9,14 +9,14 @@ export interface Post {
   snippet?: string;
 }
 
-export const ALL_TAGS = ["C++", "Python", "Linux", "Network", "Data Structure", "Operating Systems", "Cryptography", "Projects"] as const;
+export const ALL_TAGS = ["C++", "Python", "Linux", "Network", "Data Structure", "Operating Systems", "Cryptography", "Projects", "Security"] as const;
 
 export const posts: Post[] = [
   {
     title: "A Password Lock Isn't Real Encryption",
     slug: "xor-cipher-excel-password-intro",
     date: "2026-05-14",
-    tags: ["Cryptography", "Python", "Projects"],
+    tags: ["Cryptography", "Python", "Projects", "Security"],
     excerpt: "A lot of organizations still lock down sensitive files with nothing more than an Excel or Word password. In this post, I look at why that falls short of real encryption - and walk through a small project I built to make that gap visible.",
     readTime: "5 min",
     snippet: `# older XOR-based "encryption"
@@ -56,7 +56,7 @@ In the next post, I'll implement XOR encryption from scratch, walk through how i
   {title: "XOR Encryption: A Simple Cipher That Breaks Very Easily",
    slug: "xor-cipher-basics",
    date:"2026-05-24",
-   tags: ["Cryptography", "Python", "Projects"],
+   tags: ["Cryptography", "Python", "Projects", "Security"],
    excerpt: "Before jumping into modern cryptography, I want to start with XOR - the weakest possible cipher. Not because it is secure, but because it is the clearest way to see how plaintext becomes ciphertext, and how a weak design can fail very quickly.",
    readTime: "8 min",
    snippet: `def xor_encrypt(plaintext: bytes, key: int) -> bytes:
@@ -416,7 +416,7 @@ Pointers are one of those topics where the definition is simple but the implicat
   {title: "Multi-Byte XOR Encryption: Why a Longer Key Still Breaks",
   slug: "multi-byte-xor",
   date: "2026-06-12",
-  tags: ["Cryptography", "Python", "Projects"],
+  tags: ["Cryptography", "Python", "Projects", "Security"],
   excerpt: "A longer XOR key looks like a fix, with billions of possibilities instead of just 256. But once that multi-byte key repeats, it leaves patterns in the ciphertext that we can attack. In this post I walk through how multi-byte XOR works, how to guess the key length with Hamming distance, and how to recover the key column by column using simple frequency analysis, showing that key length alone does not make this toy cipher secure.",
   readTime: "10 min",
   snippet: `def xor_encrypt(plaintext: bytes, key: bytes) -> bytes:
@@ -3781,7 +3781,7 @@ Parallelism (multiple queues, multiple resources):
   {title: 'Is a "Strong" Password Actually Safe?',
 slug: "is-a-strong-password-actually-safe",
 date: "2026-10-06",
-tags: ["Python", "Cryptography", "Projects"],
+tags: ["Python", "Cryptography", "Projects", "Security"],
 excerpt: "I'm building a Python tool that combines password entropy with real breach data, then testing whether entropy predicts compromise.",
 readTime: "5 min",
 content:`As I worked on my [XOR encryption tool](https://n0as-ark.github.io/logbook/blog/xor-cipher-excel-password-intro), I was reminded that encryption is only as strong as its key. In everyday life, that key is usually a password, so the XOR project left me curious about the part most people actually deal with: the *password itself*. 
@@ -3817,7 +3817,7 @@ Temoshok, D., Fenton, J. L., Choong, Y. Y., Lefkovitz, N., Regenscheid, A., Gall
   {title: 'How Password Entropy Works (and Where It Misleads)',
 slug: "how-password-entropy-works",
 date: "2026-10-09",
-tags: ["Python", "Cryptography", "Projects"],
+tags: ["Python", "Cryptography", "Projects", "Security"],
 excerpt: "How I calculate password entropy in Python, and what I noticed when a few common passwords scored higher than I expected.",
 readTime: "7 min",
 snippet: `def calculate_entropy(password: str) -> float:
@@ -3913,7 +3913,7 @@ The pool-based formula tells how a password would hold up against blind guessing
   {title: 'How "Have I Been Pwned" Checks Passwords Without Seeing Them',
 slug: "checking-passwords-without-revealing-them",
 date: "2026-10-11",
-tags: ["Python", "Cryptography", "Projects"],
+tags: ["Python", "Cryptography", "Projects", "Security"],
 excerpt: "How my Credential Analyzer checks whether a password has appeared in a data breach without ever sending the password anywhere, using the Have I Been Pwned API and k-anonymity.",
 readTime: "10 min",
 snippet: `hashed = hash_password("password")
@@ -4052,7 +4052,7 @@ Stevens, M., Bursztein, E., Karpman, P., Albertini, A., & Markov, Y. (2017). The
   {title: 'Same Entropy, Different Exposure: Testing My Credential Risk Analyzer',
 slug: "same-entropy-different-exposure",
 date: "2026-10-15",
-tags: ["Python", "Cryptography", "Projects"],
+tags: ["Python", "Cryptography", "Projects", "Security"],
 excerpt: "I ran 354 common, pattern-based, and random passwords through my Credential Risk Analyzer to see how well entropy reflects real breach exposure, and where it falls short.",
 readTime: "7 min",
 snippet: `common   125/125 breached
@@ -4124,5 +4124,105 @@ When I started this project, I wanted to know whether a password that passes the
 What the tool doesn't measure is predictability, which would require recognizing words, years, and common substitutions. That's something I'd like to look into adding to the tool. Until then, \`LOW\` in this tool should be read as **"no known breach and high entropy"**, and not as safe, which is also why the score never goes below *10*.
 
 The code, the password sets, and the results are in the [repository](https://github.com/n0as-ark/credential-risk-analyzer/tree/main/src).`
+  },
+  {title: 'Learning Network Security: Collecting Real Attack Data with a Honeypot',
+slug: "collecting-attack-data-honeypot",
+date: "2026-12-15",
+tags: ["Network", "Linux", "Projects", "Security"],
+excerpt: "The first entry in a project on how network attacks work and how to detect them. I deploy an ICS honeypot disguised as a water utility controller, harden the server, and set it quietly collecting real attack traffic for later analysis.",
+readTime: "5 min",
+snippet: `sudo ufw allow OpenSSH          # port 22 (TCP)
+sudo ufw allow 80/tcp           # HTTP
+sudo ufw allow 102/tcp          # S7comm
+sudo ufw allow 502/tcp          # Modbus
+sudo ufw allow 161/udp          # SNMP
+sudo ufw enable`,
+content:`In my Credential Risk Analyzer (CRA) project, I built a tool that scores a password's strength from a defender's perspective, combining entropy with known breach data. Having worked on the defensive side, I wanted to understand the other half of the picture, which is how attacks are actually done, and how to detect them. Specifically, I want to understand how these attacks play out on networked systems, which also reinforces what I'm currently studying for the CompTIA Network+ certification.
+
+Over the next couple of weeks, I will be building the following:
+1. Port scanner --> finds which ports are open on a target machine; this will teach me how attackers discover what's reachable
+2. Packet sniffer --> captures live traffic and decodes it into structured flows
+3. Intrusion Detection System --> watches that traffic and raises an alert when something looks like an attack
+4. Honeypot + analysis --> an internet-exposed decoy that collects real attacks, which I'll use to test my IDS against genuine traffic. I am particularly interested in the attacks on public critical infrastructure, so I chose **Conpot**, which is an ICS/SCADA honeypot that imitates industrial control equipment to attract and observe attackers probing for systems like water utilities.
+
+
+Building these will give me a hands-on view of how attacks are carried out and real practice with networking concepts I had only studied in theory.
+
+As I kick off Day 1 of my projects, I set up Conpot first on a DigitalOcean server, deploying it as a Docker container, which keeps its dependencies self-contained and adds a layer of isolation from the host. Because it needs several weeks of exposure to collect meaningful data, I deployed it at the start of the project and let it collect data in the background while I built the detection pipeline.
+
+During the Conpot setup, I configured the firewall to expose only the honeypot ports plus my admin SSH, so no other service on the box is reachable from the outside:
+\`\`\`console
+sudo ufw allow OpenSSH          # port 22 (TCP)
+sudo ufw allow 80/tcp           # HTTP (ordinary web traffic)
+sudo ufw allow 102/tcp          # S7comm
+sudo ufw allow 502/tcp          # Modbus
+sudo ufw allow 161/udp          # SNMP
+sudo ufw enable
+\`\`\`
+Note: the reason for opening these five ports specifically is to make my honeypot look like a real, exposed ICS device so the scanners can reach the bait. Port 22 is an exception as it's my private admin entrance.
+
+Separately, because Conpot is a low-interaction honeypot which only mimics responses and never hands an attacker real control of the machine, the box is isolated and secure.
+
+I've chosen my decoy to imitate a water utility, so I needed to customize [Conpot's default template](https://github.com/mushorg/conpot) to make it look like a real device rather than an out-of-the-box decoy. This way, sophisticated scanners that would recognize and skip a default Conpot are less likely to flag mine, allowing me to get richer, less-filtered data.
+
+\`\`\`console
+ics-honeypot:~$ sudo docker exec conpot find / -name template.xml 2>/dev/null
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/proxy/template.xml
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/guardian_ast/template.xml
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/IEC104/template.xml
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/ipmi/template.xml
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/default/template.xml
+/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/kamstrup_382/template.xml
+\`\`\`
+
+Each line in the above output represents a different fake device:
+- \`default\` - the Siemens S7-200 PLC
+- \`guardian_ast\` - a fuel tank gauge
+- \`kamstrup_382\` - an electricity meter
+- \`IEC104\` - a power-grid device
+- \`ipmi\` - server management
+- \`proxy\` - a proxy
+
+Among them, \`default\` represents a general Modbus/S7 PLC, which is exactly the kind of controller a water plant uses. So, I copied it to \`~/water-template\` folder that I created in my home directory:
+\`\`\`console
+sudo docker cp conpot:/home/conpot/.local/lib/python3.6/site-packages/conpot-0.6.0-py3.6.egg/conpot/templates/default ~/water-template
+\`\`\`
+
+Then, in that folder, I updated the default device details to match a typical water treatment controller. I changed its name, vendor, model, and location, as well as the text that appears on its web page and what gets reported over SNMP, Modbus, and S7. I’m not sharing the exact strings here because that could let someone identify my live decoy as a honeypot, which is what I’m trying to avoid with these changes. I’ll share the details after the collection window ends.
+
+Note: because the *default* values such as "Technodrome" are the well-known Conpot defaults, customizing them would make my decoy **less likely** to be auto-recognized as a known honeypot.
+
+After I relaunched Conpot with the customized template, the device presented itself as a water treatment controller instead of the default Siemens device, across both its web page and its protocol responses. The collection began at 2026-12-15 10:25 UTC (5:25 AM EST).
+
+To confirm that my Conpot is live, I probed port 502 and got the following output:
+\`\`\`console
+ics-honeypot:~$ nc -vz -w 3 167.xx.xxx.xxx 502
+Connection to 167.xx.xxx.xxx 502 port [tcp/*] succeeded!
+\`\`\`
+
+Now, the only remaining task to call off this Conpot setup process is to make sure raw traffic is saved properly through \`tcpdump\` so it can be used later to test my IDS:
+\`\`\`console
+ics-honeypot:~$ sudo apt install -y tcpdump
+ics-honeypot:~$ mkdir -p ~/captures
+ics-honeypot:~$ sudo tee /etc/systemd/system/honeypot-capture.service > /dev/null << 'EOF'
+[Unit]
+Description=Honeypot packet capture
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/tcpdump -i any -n -Z root -C 100 -W 100 -w /home/n0as-ark/captures/honeypot.pcap not port 22
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ics-honeypot:~$ sudo systemctl daemon-reload
+ics-honeypot:~$ sudo systemctl enable --now honeypot-capture
+\`\`\`
+
+This started the packet capture running since 2026-12-15 10:57 UTC (5:57 AM EST).
+
+The honeypot will spend the next few weeks collecting data on its own. While it does, I'll start building the tools that will later make sense of that data, beginning with a port scanner in the next post.`
   },
 ];
