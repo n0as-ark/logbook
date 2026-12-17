@@ -4234,7 +4234,7 @@ readTime: "3 min",
 snippet: `for (int port = start_port; port <= end_port; port++) {
     int sock = socket(AF_INET, SOCK_STREAM, 0);
     if (connect(sock, (struct sockaddr *)&target, sizeof(target)) == 0)
-        printf("Port %d is OPEN\n", port);
+        printf("Port %d is OPEN", port);
     close(sock);
 }`,
 content: `As mentioned in my [previous post](https://n0as-ark.github.io/logbook/blog/collecting-attack-data-honeypot), I will start off my network security projects by building a port scanner in C. Since this is my first time writing C, I will build a simple scanner first and add more features subsequently to make it more efficient.
@@ -4242,14 +4242,14 @@ content: `As mentioned in my [previous post](https://n0as-ark.github.io/logbook/
 The version I built today checks which ports on a target machine are open, provided the target IP and a range of ports. For each port, my scanner tries to open a socket which will be its endpoint for the connection:
 \`\`\`c
 for(int port = start_port; port <= end_port; port++){
-        int sock = socket(AF_INET, SOCK_STREAM, 0);        // open a socket(IPv4, TCP, default protocol)
+  int sock = socket(AF_INET, SOCK_STREAM, 0);        // open a socket(IPv4, TCP, default protocol)
         
-        // if socket creation fails
-        if(sock < 0){
-            perror("socket");   // print error message
-            continue;           //skip this port and move to the next one
-        }
-    ...
+  // if socket creation fails
+  if(sock < 0){
+    perror("socket");   // print error message
+    continue;           //skip this port and move to the next one
+  }
+  ...
 }        
 \`\`\`
 
@@ -4268,7 +4268,7 @@ Lastly, it initiates a TCP connection to the target IP through a \`connect()\` c
 \`\`\`c
 // connecting;
 if(connect(sock, (struct sockaddr *)&target, sizeof(target)) == 0){ 
-    printf("Port %d is OPEN\n", port);
+  printf("Port %d is OPEN\n", port);
 }
         
 // close the socket
