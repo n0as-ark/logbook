@@ -64,7 +64,7 @@ const BlogPost = () => {
           l = codePart + commentPart;
         }
 
-        if (lang === "c++") {
+        if (lang === "c++" || lang === "c") {
           if (l.trimStart().startsWith("//")) {
             return `<span style="color:#6A9955">${l}</span>`;
           }
@@ -78,7 +78,7 @@ const BlogPost = () => {
           }
 
           codePart = codePart.replace(/(".*?")/g, '<span style="color:#CE9178">$1</span>');
-          codePart = codePart.replace(/\b(int|double|float|char|bool|void|return|new|delete|nullptr|NULL|if|else|for|while|do|class|struct|public|private|protected|const|static|include|using|namespace|cout|cin|endl)\b/g, '<span style="color:#569CD6">$1</span>');
+          codePart = codePart.replace(/\b(int|double|float|char|bool|void|return|new|delete|nullptr|NULL|if|else|for|while|do|class|struct|public|private|protected|const|static|include|using|namespace|cout|cin|endl|continue|break|sizeof|switch|case|default|typedef|enum|unsigned|signed|long|short|goto|union|extern|volatile)\b/g, '<span style="color:#569CD6">$1</span>');
           codePart = codePart.replace(/\b(string|vector|array|auto)\b/g, '<span style="color:#4EC9B0">$1</span>');
           codePart = codePart.replace(/\b([a-z_][a-z0-9_]*)\s*(?=\()/g, '<span style="color:#DCDCAA">$1</span>');
           codePart = codePart.replace(/\b(\d+)\b/g, '<span style="color:#B5CEA8">$1</span>');
@@ -93,7 +93,7 @@ const BlogPost = () => {
     const flush = () => {
       if (codeLines.length > 0) {
         const raw = codeLines.join("\n");
-        const isCoded = currentLang === "python" || currentLang === "c++";
+        const isCoded = currentLang === "python" || currentLang === "c++" || currentLang === "c";
         const content = isCoded ? highlight(raw, currentLang) : raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         elements.push(
           <pre key={key++} 
@@ -187,7 +187,7 @@ const BlogPost = () => {
           flushList();
           flushTable();
           inCodeBlock = true;
-          currentLang = line.slice(3).trim();
+          currentLang = line.slice(3).trim().toLowerCase();
         }
         continue;
       }
