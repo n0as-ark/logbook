@@ -4268,7 +4268,7 @@ Lastly, it initiates a TCP connection to the target IP through a \`connect()\` c
 \`\`\`c
 // connecting;
 if(connect(sock, (struct sockaddr *)&target, sizeof(target)) == 0){ 
-  printf("Port %d is OPEN\n", port);
+  printf("Port %d is OPEN", port);
 }
         
 // close the socket
