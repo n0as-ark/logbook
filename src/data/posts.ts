@@ -9,7 +9,7 @@ export interface Post {
   snippet?: string;
 }
 
-export const ALL_TAGS = ["C++", "Python", "Linux", "Network", "Data Structure", "Operating Systems", "Cryptography", "Projects", "Security"] as const;
+export const ALL_TAGS = ["C", "C++", "Python", "Linux", "Network", "Data Structure", "Operating Systems", "Cryptography", "Projects", "Security"] as const;
 
 export const posts: Post[] = [
   {
@@ -4224,5 +4224,81 @@ ics-honeypot:~$ sudo systemctl enable --now honeypot-capture
 This started the packet capture running since 2026-12-15 10:57 UTC (5:57 AM EST).
 
 The honeypot will spend the next few weeks collecting data on its own. While it does, I'll start building the tools that will later make sense of that data, beginning with a port scanner in the next post.`
+  },
+  {title: 'Learning Network Security: Building a Port Scanner in C',
+slug: "building-a-port-scanner",
+date: "2026-12-17",
+tags: ["C", "Network", "Projects", "Security"],
+excerpt: "The first tool in my detection pipeline. I build a simple TCP connect scanner in C from scratch, learning sockets and C header files along the way, then test it against a service running on my own machine.",
+readTime: "3 min",
+snippet: `for (int port = start_port; port <= end_port; port++) {
+    int sock = socket(AF_INET, SOCK_STREAM, 0);
+    if (connect(sock, (struct sockaddr *)&target, sizeof(target)) == 0)
+        printf("Port %d is OPEN\n", port);
+    close(sock);
+}`,
+content: `As mentioned in my [previous post](https://n0as-ark.github.io/logbook/blog/collecting-attack-data-honeypot), I will start off my network security projects by building a port scanner in C. Since this is my first time writing C, I will build a simple scanner first and add more features subsequently to make it more efficient.
+
+The version I built today checks which ports on a target machine are open, provided the target IP and a range of ports. For each port, my scanner tries to open a socket which will be its endpoint for the connection:
+\`\`\`c
+for(int port = start_port; port <= end_port; port++){
+        int sock = socket(AF_INET, SOCK_STREAM, 0);        // open a socket(IPv4, TCP, default protocol)
+        
+        // if socket creation fails
+        if(sock < 0){
+            perror("socket");   // print error message
+            continue;           //skip this port and move to the next one
+        }
+    ...
+}        
+\`\`\`
+
+Then, it fills in the target's address and port using \`struct sockaddr_in\`:
+\`\`\`c
+struct sockaddr_in target;
+memset(&target, 0, sizeof(target)); // zero out the address struct before filling it
+target.sin_family = AF_INET;
+target.sin_port = htons(port);
+inet_pton(AF_INET, ip, &target.sin_addr);
+\`\`\`
+
+- Here, I used a structure type called \`struct sockaddr_in\` which is defined by the system's network headers (\`<netinet/in.h>\`). It acts like a package containing all the destination details like the family type, target's address, and port.
+
+Lastly, it initiates a TCP connection to the target IP through a \`connect()\` call and prints that the port is open when successful. After this, the socket will be thrown away and the scanner will move on to the next port:
+\`\`\`c
+// connecting;
+if(connect(sock, (struct sockaddr *)&target, sizeof(target)) == 0){ 
+    printf("Port %d is OPEN\n", port);
+}
+        
+// close the socket
+close(sock);
+\`\`\`
+
+Writing this in C required a handful of header files, including \`<unistd.h>\` and \`<sys/socket.h>\`:
+- \`<unistd.h>\` is a header file specific to Unix-like operating systems which gives access to the POSIX system calls
+    - I used it to release each socket at the end through  \`close()\`
+- \`<sys/socket.h>\` is the standard POSIX C header file that provides 
+the core data structures, constants, and functions required for network
+and inter-process socket programming on Unix-like operating systems
+    - I used it to create each socket and to make a TCP connection through \`socket()\` and \`connect()\`
+
+I tested the scanner safely on my own machine by starting a small dummy service on port 8080 and then running the scanner against my own machine at 127.0.0.1:
+\`\`\`console
+network-security-projects % python3 -m http.server 8080
+\`\`\`
+
+\`\`\`console
+network-security-projects % ./scanner 127.0.0.1 8075 8085
+Port 8080 is OPEN
+\`\`\`
+
+As shown above, it correctly reported port 8080 as open, and found nothing once I stopped the service.
+
+## Wrapping Up
+As this is a basic first version, it only reports open ports, scans one at a time, and completes a full connection each time. In the coming posts, I will make this faster by scanning multiple ports at once through concurrency, teach it to distinguish between closed ports and filtered ports that are hidden behind a firewall, and add a stealthier scan that sends raw packets instead of completing the entire handshake.
+
+The code can be found in my [GitHub repo](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner.c)
+`,
   },
 ];
