@@ -10,6 +10,7 @@ interface PostCardProps {
 
 const getLanguage = (tags: string[]) => {
   if (tags.includes("C++")) return "cpp";
+  if (tags.includes("C")) return "c";
   if (tags.includes("Python")) return "python";
   return "text";
 };
