@@ -9,7 +9,7 @@ export interface Post {
   snippet?: string;
 }
 
-export const ALL_TAGS = ["C", "C++", "Python", "Linux", "Network", "Data Structure", "Operating Systems", "Cryptography", "Projects", "Security"] as const;
+export const ALL_TAGS = ["C", "C++", "Python", "Linux", "Networking", "Data Structure", "Operating Systems", "Cryptography", "Projects", "Security"] as const;
 
 export const posts: Post[] = [
   {
@@ -2162,7 +2162,7 @@ login   :  typed password + stored salt --> hash --> equal to stored hash?
   {title: "Study Notes: Introduction to Computer Networking",
   slug: "introduction-to-computer-networking",
   date: "2026-09-01",
-  tags: ["Network"],
+  tags: ["Networking"],
   excerpt: "Core fundamentals of computer networking: Internet structure, protocols, packet switching, delay, and the OSI/TCP-IP models.",
   readTime: "7 min",
   snippet: "7  Application   HTTP, DNS\n6  Presentation\n5  Session\n4  Transport     TCP, UDP\n3  Network       IPv4, IPv6\n2  Data-Link     Ethernet\n1  Physical      Fiber, Wi-Fi",
@@ -2329,7 +2329,7 @@ Headers are stripped in **reverse order** as data moves up the stack on the rece
   {title: "Study Notes: Application Layer - Network App Fundamentals",
 slug: "application-layer-network-app-fundamentals",
 date: "2026-09-03",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "Client-server vs. P2P architectures, sockets and addressing, what an application-layer protocol defines, and the transport service requirements behind TCP, UDP, and TLS.",
 readTime: "10 min",
 snippet: `Identifying a process:
@@ -2440,7 +2440,7 @@ Plain TCP and UDP sockets deliver bytes exactly as written. A password sent into
   {title: "Study Notes: Application Layer - HTTP",
 slug: "application-layer-http",
 date: "2026-09-04",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "HTTP request/response mechanics, persistent vs. non-persistent connections, cookies, how HTTP/3 (QUIC)replaces TCP+TLS with a single faster handshake.",
 readTime: "9 min",
 snippet: `HTTP/2 over TCP                   HTTP/3 (QUIC)
@@ -2644,7 +2644,7 @@ Total: 2 RTTs before data                Total: 1 RTT before data
   {title: "Study Notes: Application Layer - E-Mail (SMTP and IMAP)",
 slug: "application-layer-email-smtp-imap",
 date: "2026-09-05",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "How SMTP pushes mail between servers, why it has no built-in authentication, and how IMAP is what actually lets a device retrieve mail afterward.",
 readTime: "5 min",
 snippet: `S: 220 burgerplace.com
@@ -2751,7 +2751,7 @@ SMTP stops once a message is stored on the *recipient's* mail server. Pulling me
   {title: "Study Notes: Application Layer - DNS",
 slug: "application-layer-dns",
 date: "2026-09-07",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "The DNS hierarchy, iterated versus recursive lookups, caching, and resource records",
 readTime: "8 min",
 snippet: `
@@ -2876,7 +2876,7 @@ Next, the company runs its own authoritative server at \`198.51.100.7\` and fill
   {title: "Study Notes: Transport Layer - Multiplexing, UDP, and Reliable Data Transfer",
 slug: "transport-layer-multiplexing-udp-rdt",
 date: "2026-09-09",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "Multiplexing and demultiplexing, UDP's no-frills header and checksum, and the rdt1.0-3.0 progression through Go-Back-N and Selective Repeat pipelining.",
 readTime: "11 min",
 snippet: `Go-Back-N: Sender
@@ -3028,7 +3028,7 @@ checksum = detects bit errors
   {title: "Study Notes: Transport Layer - TCP and QUIC",
 slug: "transport-layer-tcp-quic",
 date: "2026-09-14",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "TCP segment structure, sequence/ACK numbers, RTT and retransmission, flow control, the three-way handshake and connection close, plus a QUIC comparison.",
 readTime: "8 min",
 snippet: `TCP + TLS handshake            QUIC handshake
@@ -3159,7 +3159,7 @@ With one byte per segment, each ACK value is simply the last received sequence n
   {title: "Study Notes: Network Layer - Data Plane",
 slug: "network-layer-data-plane",
 date: "2026-09-16",
-tags: ["Network"],
+tags: ["Networking"],
 excerpt: "Forwarding vs. routing, router architecture, switching fabrics, queuing and scheduling, IP addressing, DHCP, NAT, and IPv6",
 readTime: "10 min",
 snippet: `Arriving         DHCP Server 
@@ -4128,7 +4128,7 @@ The code, the password sets, and the results are in the [repository](https://git
   {title: 'Learning Network Security: Collecting Real Attack Data with a Honeypot',
 slug: "collecting-attack-data-honeypot",
 date: "2026-12-15",
-tags: ["Network", "Linux", "Projects", "Security"],
+tags: ["Networking", "Linux", "Projects", "Security"],
 excerpt: "The first entry in a project on how network attacks work and how to detect them. I deploy an ICS honeypot disguised as a water utility controller, harden the server, and set it quietly collecting real attack traffic for later analysis.",
 readTime: "5 min",
 snippet: `sudo ufw allow OpenSSH          # port 22 (TCP)
@@ -4228,7 +4228,7 @@ The honeypot will spend the next few weeks collecting data on its own. While it 
   {title: 'Learning Network Security: Building a Port Scanner in C',
 slug: "building-a-port-scanner",
 date: "2026-12-17",
-tags: ["C", "Network", "Projects", "Security"],
+tags: ["C", "Networking", "Projects", "Security"],
 excerpt: "The first tool in my detection pipeline. I build a simple TCP connect scanner in C from scratch, learning sockets and C header files along the way, then test it against a service running on my own machine.",
 readTime: "3 min",
 snippet: `for (int port = start_port; port <= end_port; port++) {
@@ -4301,4 +4301,128 @@ As this is a basic first version, it only reports open ports, scans one at a tim
 The code can be found in my [GitHub repo](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner.c)
 `,
   },
+  {title: 'Learning Network Security: Non-Blocking Connections and Three-State Port Detection',
+slug: "non-blocking-three-state-port-scanner",
+date: "2026-12-18",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "A follow up to the first port scanner that switches from a blocking connection to a non-blocking one waited on with select(), so it can tell open, closed, and filtered ports apart without stalling on the silent ones.",
+readTime: "8 min",
+snippet: `// switch the socket into non-blocking mode
+int flags = fcntl(sock, F_GETFL);
+fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+`,
+content: `In the [previous post](https://n0as-ark.github.io/logbook/blog/building-a-port-scanner), I built a simple scanner which scans for an open port on the target machine given the target's IP address and a range of ports to search for. It used a **plain blocking \`connect()\`** which would wait until the connection has either succeeded, been refused, or the OS has given up, but it had two critical weaknesses:
+1. **No three-state detection**: Unlike real scanners that report three states (**open**, **closed**, and **filtered**), my previous scanner can only tell whether the port is **"open" (connect succeeded)** versus **"not open"**. 
+    - Normally, when a port is reachable but nothing is listening on it (**closed**), the target sends back a **RST (reset)** immediately. On the other hand, if a port is **filtered**, a firewall silently drops the packet and returns nothing.
+2. **Slow down**: Because a blocking \`connect()\` leaves the timing to the OS, a **FILTERED** port returns nothing until the kernel's own connection timeout expires, which can be very long and drags down the whole scan.
+
+The good news is, because these weaknesses are related to each other, taking control of the timing of each connection would fix both issues. More specifically, the scanner can be modified to wait a short fixed amount of time that I choose instead of letting OS decide how long to wait, and then decide based on what happened. This way, the scanner would be able to tell which of the three states each port belongs to, and reduce the overall time it takes to scan the ports.
+
+## Blocking vs. Non-blocking
+Previously, my scanner used a plain **blocking** \`connect()\`, which means the execution of the call halts right on that line and the next line of code doesn't run until the connection has either succeeded, been refused, or the OS has given up. This time, I will switch the socket in my previous scanner into a non-blocking mode using \`O_NONBLOCK\` to tell the OS to **"return immediately instead of waiting on this socket."**
+
+\`\`\`c
+// switch the socket into non-blocking mode
+int flags = fcntl(sock, F_GETFL);           // read the socket's current flags
+fcntl(sock, F_SETFL, flags | O_NONBLOCK);   // write the flags back with the non-blocking flag added
+\`\`\`
+
+- \`fcntl(sock, F_GETFL)\`: reads the socket's current flags
+- \`fcntl(sock, F_SETFL, flags | O_NONBLOCK)\`: writes the flags back with the non-blocking flag added
+
+Because \`connect()\` is now called on a **non-blocking** socket, it returns immediately (commonly with \`EINPROGRESS\`) while the TCP three-way handshake runs in the background:
+- If it returns \`0\`, the connection succeeded instantly and the port is **OPEN**
+- If it returns \`-1\`:
+    - If \`errno\` is \`EINPROGRESS\`, the handshake is still running in the background
+    - If \`errno\` is \`ECONNREFUSED\`, the connection is refused and the port is **CLOSED**
+    - If \`errno\` is anything else, treat it as **not open**, print the error message, and move on
+
+Once \`connect()\` returns \`-1\` with \`EINPROGRESS\`, the scanner should now essentially wait for the socket to become **writable** using \`select()\` with a preset timeout in a \`struct timeval\` (Here, a non-blocking socket becoming writable signals the <u>handshake being completed</u>).
+\`\`\`c
+// connecting
+int conn_status = connect(sock, (struct sockaddr *)&target, sizeof(target));
+const char *port_state = NULL;
+
+if(conn_status == 0){ 
+    port_state = "OPEN";
+}else if(conn_status == -1){
+    if(errno == EINPROGRESS){
+        // wait for the socket to become writable
+        ...
+    }else if(errno == ECONNREFUSED){
+        port_state = "CLOSED";
+    }else{
+        printf("Port %d error: %s\n", port, strerror(errno));
+    }
+}
+\`\`\`
+
+As shown above, the scanner waits for the socket to complete the handshake when \`connect()\` returns \`-1\` with \`errno\` being \`EINPROGRESS\`. This is done through \`select()\` with a set of sockets:
+\`\`\`c
+if(errno == EINPROGRESS){
+    fd_set sock_set;            // declare the set
+    FD_ZERO(&sock_set);         // clear it
+    FD_SET(sock, &sock_set);    // add the socket
+
+    // set a one-second timeout
+    struct timeval timeout;
+    timeout.tv_sec = TIMEOUT_SECONDS;
+    timeout.tv_usec = 0;
+
+    // wait for the socket to become writable
+    int write_status = select(sock + 1, NULL, &sock_set, NULL, &timeout);
+}
+\`\`\`
+
+- In this scanner, there is exactly one socket alive at a time which is created at the top of the iteration and used until the port increments. Therefore, \`sock_set\` always holds exactly one socket although it's called **a set**.
+- However, since \`select()\` was designed to take care of many descriptors at once, its interface requires an \`fd_set\` which is a set of file descriptors instead of a single one. This is why \`sock_set\` was declared in the beginning of the if statement.
+
+Taking a closer look at the \`select()\` call, it takes five arguments:
+\`\`\`c
+select(sock + 1, NULL, &sock_set, NULL, &timeout);
+\`\`\`
+- \`nfds\` - one past the highest descriptor number to check; since descriptors start at 0, \`sock + 1\` was passed
+- \`readfds\` - a set to watch for becoming readable
+- \`writefds\` - a set to watch for becoming writable
+- \`exceptfds\` - a set to watch for exceptional conditions
+- \`timeout\` - timeout value created through \`struct timeval\`
+
+Because the purpose of this \`select()\` call is to check whether the socket has become writable or not, the \`readfds\` and \`exceptfds\` arguments are set to \`NULL\`.
+
+Based on the return value of \`select()\`, the state of the port is determined:
+- If it returns \`0\`, the set timeout period has expired silently and therefore, the port is **FILTERED**
+- If the returned value is a positive number, it indicates the connection attempt has been completed. To confirm whether the connection actually succeeded, \`getsockopt()\` is called with \`SOL_SOCKET\` and \`SO_ERROR\`.
+
+The details on the \`getsockopt()\` call are found below:
+\`\`\`c
+// wait for the socket to become writable
+int write_status = select(sock + 1, NULL, &sock_set, NULL, &timeout);
+if(write_status == 0){  // timeout expired with no answer
+    port_state = "FILTERED";
+}else if(write_status > 0){ // connection attempt to the port finished
+    // retrieve the connect outcome off the socket
+    int result;
+    socklen_t len = sizeof(result);
+    getsockopt(sock, SOL_SOCKET, SO_ERROR, &result, &len);
+
+    if(result == 0){
+        port_state = "OPEN";
+    }else{
+        port_state = "CLOSED";
+    }
+}
+\`\`\`
+
+- \`getsockopt(sock, SOL_SOCKET, SO_ERROR, ...)\` hands back an error code which helps determine whether the port is **OPEN** or **CLOSED**
+    - if the retrieved error is \`0\`, the port is **OPEN**
+    - if it's non-zero, the port is **CLOSED**
+
+## Wrapping Up
+To test the scanner, I ran it against a local target with a service listening on a known port. As expected, it reported that port as **OPEN** and the surrounding ports as **CLOSED**, and it returned almost instantly instead of waiting on the kernel's timeout. I also passed in an invalid IP address to make sure the scanner stops early with a clear message instead of quietly scanning the wrong target.
+
+The **FILTERED** state is the hardest one to see on an ordinary machine, since it only shows up when a target silently drops the connection and returns nothing at all. The logic for it is already in place, so when \`select()\` reaches its timeout without an answer, the port is reported as **FILTERED**.
+
+With all three states working, the scanner can now name each port as **OPEN**, **CLOSED**, or **FILTERED**, and it no longer stalls on the ones that stay silent. The one weakness left is that it still checks a single port at a time, waiting for each connection to finish before moving on to the next. In the next post, I will work on **concurrency** so that the scanner can start many connection attempts at once and watch them together with the same \`select()\` mechanism, which is where the real speed gain comes from.
+`,
+  }
 ];
