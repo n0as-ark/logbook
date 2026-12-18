@@ -4298,7 +4298,8 @@ As shown above, it correctly reported port 8080 as open, and found nothing once 
 ## Wrapping Up
 As this is a basic first version, it only reports open ports, scans one at a time, and completes a full connection each time. In the coming posts, I will make this faster by scanning multiple ports at once through concurrency, teach it to distinguish between closed ports and filtered ports that are hidden behind a firewall, and add a stealthier scan that sends raw packets instead of completing the entire handshake.
 
-The code can be found in my [GitHub repo](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner.c)
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner_v1.c).
+> → **Next up:** [Learning Network Security: Non-Blocking Connections and Three-State Port Detection](https://n0as-ark.github.io/logbook/blog/non-blocking-three-state-port-scanner)
 `,
   },
   {title: 'Learning Network Security: Non-Blocking Connections and Three-State Port Detection',
@@ -4318,14 +4319,14 @@ if (conn_status == -1 && errno == EINPROGRESS) {
 }
 `,
 content: `In the [previous post](https://n0as-ark.github.io/logbook/blog/building-a-port-scanner), I built a simple scanner which scans for an open port on the target machine given the target's IP address and a range of ports to search for. It used a **plain blocking \`connect()\`** which would wait until the connection has either succeeded, been refused, or the OS has given up, but it had two critical weaknesses:
-1. **No three-state detection**: Unlike real scanners that report three states (**open**, **closed**, and **filtered**), my previous scanner can only tell whether the port is **"open" (connect succeeded)** versus **"not open"**. 
-    - Normally, when a port is reachable but nothing is listening on it (**closed**), the target sends back a **RST (reset)** immediately. On the other hand, if a port is **filtered**, a firewall silently drops the packet and returns nothing.
+1. **No three-state detection**: Unlike real scanners that report three states (**OPEN**, **CLOSED**, and **FILTERED**), my previous scanner can only tell whether the port is "open" (connect succeeded) versus "not open". 
+    - Normally, when a port is reachable but nothing is listening on it (**CLOSED**), the target sends back a <u>RST (reset)</u> immediately. On the other hand, if a port is **FILTERED**, a firewall silently drops the packet and returns nothing.
 2. **Slow down**: Because a blocking \`connect()\` leaves the timing to the OS, a **FILTERED** port returns nothing until the kernel's own connection timeout expires, which can be very long and drags down the whole scan.
 
 The good news is, because these weaknesses are related to each other, taking control of the timing of each connection would fix both issues. More specifically, the scanner can be modified to wait a short fixed amount of time that I choose instead of letting OS decide how long to wait, and then decide based on what happened. This way, the scanner would be able to tell which of the three states each port belongs to, and reduce the overall time it takes to scan the ports.
 
 ## Blocking vs. Non-blocking
-Previously, my scanner used a plain **blocking** \`connect()\`, which means the execution of the call halts right on that line and the next line of code doesn't run until the connection has either succeeded, been refused, or the OS has given up. This time, I will switch the socket in my previous scanner into a non-blocking mode using \`O_NONBLOCK\` to tell the OS to **"return immediately instead of waiting on this socket."**
+Previously, my scanner used a plain **blocking** \`connect()\`, which means the execution of the call halts right on that line and the next line of code doesn't run until the connection has either succeeded, been refused, or the OS has given up. This time, I will switch the socket in my previous scanner into a non-blocking mode using \`O_NONBLOCK\` to tell the OS to <u>"return immediately instead of waiting on this socket."</u>
 
 \`\`\`c
 // switch the socket into non-blocking mode
@@ -4341,7 +4342,7 @@ Because \`connect()\` is now called on a **non-blocking** socket, it returns imm
 - If it returns \`-1\`:
   - If \`errno\` is \`EINPROGRESS\`, the handshake is still running in the background
   - If \`errno\` is \`ECONNREFUSED\`, the connection is refused and the port is **CLOSED**
-  - If \`errno\` is anything else, treat it as **not open**, print the error message, and move on
+  - If \`errno\` is anything else, treat it as <u>not open</u>, print the error message, and move on
 
 Once \`connect()\` returns \`-1\` with \`EINPROGRESS\`, the scanner should now essentially wait for the socket to become **writable** using \`select()\` with a preset timeout in a \`struct timeval\` (Here, a non-blocking socket becoming writable signals the <u>handshake being completed</u>).
 \`\`\`c
@@ -4430,6 +4431,8 @@ To test the scanner, I ran it against a local target with a service listening on
 The **FILTERED** state is the hardest one to see on an ordinary machine, since it only shows up when a target silently drops the connection and returns nothing at all. The logic for it is already in place, so when \`select()\` reaches its timeout without an answer, the port is reported as **FILTERED**.
 
 With all three states working, the scanner can now name each port as **OPEN**, **CLOSED**, or **FILTERED**, and it no longer stalls on the ones that stay silent. The one weakness left is that it still checks a single port at a time, waiting for each connection to finish before moving on to the next. In the next post, I will work on **concurrency** so that the scanner can start many connection attempts at once and watch them together with the same \`select()\` mechanism, which is where the real speed gain comes from.
+
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner_v2.c).
 `,
   }
 ];
