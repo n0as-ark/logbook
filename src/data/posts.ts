@@ -4307,9 +4307,15 @@ date: "2026-12-18",
 tags: ["C", "Networking", "Projects", "Security"],
 excerpt: "A follow up to the first port scanner that switches from a blocking connection to a non-blocking one waited on with select(), so it can tell open, closed, and filtered ports apart without stalling on the silent ones.",
 readTime: "8 min",
-snippet: `// switch the socket into non-blocking mode
-int flags = fcntl(sock, F_GETFL);
+snippet: `int flags = fcntl(sock, F_GETFL);
 fcntl(sock, F_SETFL, flags | O_NONBLOCK);
+
+if (conn_status == -1 && errno == EINPROGRESS) {
+  fd_set sock_set;
+  FD_ZERO(&sock_set);
+  FD_SET(sock, &sock_set);
+  select(sock + 1, NULL, &sock_set, NULL, &timeout);
+}
 `,
 content: `In the [previous post](https://n0as-ark.github.io/logbook/blog/building-a-port-scanner), I built a simple scanner which scans for an open port on the target machine given the target's IP address and a range of ports to search for. It used a **plain blocking \`connect()\`** which would wait until the connection has either succeeded, been refused, or the OS has given up, but it had two critical weaknesses:
 1. **No three-state detection**: Unlike real scanners that report three states (**open**, **closed**, and **filtered**), my previous scanner can only tell whether the port is **"open" (connect succeeded)** versus **"not open"**. 
@@ -4333,9 +4339,9 @@ fcntl(sock, F_SETFL, flags | O_NONBLOCK);   // write the flags back with the non
 Because \`connect()\` is now called on a **non-blocking** socket, it returns immediately (commonly with \`EINPROGRESS\`) while the TCP three-way handshake runs in the background:
 - If it returns \`0\`, the connection succeeded instantly and the port is **OPEN**
 - If it returns \`-1\`:
-    - If \`errno\` is \`EINPROGRESS\`, the handshake is still running in the background
-    - If \`errno\` is \`ECONNREFUSED\`, the connection is refused and the port is **CLOSED**
-    - If \`errno\` is anything else, treat it as **not open**, print the error message, and move on
+  - If \`errno\` is \`EINPROGRESS\`, the handshake is still running in the background
+  - If \`errno\` is \`ECONNREFUSED\`, the connection is refused and the port is **CLOSED**
+  - If \`errno\` is anything else, treat it as **not open**, print the error message, and move on
 
 Once \`connect()\` returns \`-1\` with \`EINPROGRESS\`, the scanner should now essentially wait for the socket to become **writable** using \`select()\` with a preset timeout in a \`struct timeval\` (Here, a non-blocking socket becoming writable signals the <u>handshake being completed</u>).
 \`\`\`c
@@ -4344,33 +4350,33 @@ int conn_status = connect(sock, (struct sockaddr *)&target, sizeof(target));
 const char *port_state = NULL;
 
 if(conn_status == 0){ 
-    port_state = "OPEN";
+  port_state = "OPEN";
 }else if(conn_status == -1){
-    if(errno == EINPROGRESS){
-        // wait for the socket to become writable
-        ...
-    }else if(errno == ECONNREFUSED){
-        port_state = "CLOSED";
-    }else{
-        printf("Port %d error: %s\n", port, strerror(errno));
-    }
+  if(errno == EINPROGRESS){
+    // wait for the socket to become writable
+    ...
+  }else if(errno == ECONNREFUSED){
+    port_state = "CLOSED";
+  }else{
+    printf("Port %d error: %s\n", port, strerror(errno));
+  }
 }
 \`\`\`
 
 As shown above, the scanner waits for the socket to complete the handshake when \`connect()\` returns \`-1\` with \`errno\` being \`EINPROGRESS\`. This is done through \`select()\` with a set of sockets:
 \`\`\`c
 if(errno == EINPROGRESS){
-    fd_set sock_set;            // declare the set
-    FD_ZERO(&sock_set);         // clear it
-    FD_SET(sock, &sock_set);    // add the socket
+  fd_set sock_set;            // declare the set
+  FD_ZERO(&sock_set);         // clear it
+  FD_SET(sock, &sock_set);    // add the socket
 
-    // set a one-second timeout
-    struct timeval timeout;
-    timeout.tv_sec = TIMEOUT_SECONDS;
-    timeout.tv_usec = 0;
+  // set a one-second timeout
+  struct timeval timeout;
+  timeout.tv_sec = TIMEOUT_SECONDS;
+  timeout.tv_usec = 0;
 
-    // wait for the socket to become writable
-    int write_status = select(sock + 1, NULL, &sock_set, NULL, &timeout);
+  // wait for the socket to become writable
+  int write_status = select(sock + 1, NULL, &sock_set, NULL, &timeout);
 }
 \`\`\`
 
@@ -4397,25 +4403,26 @@ The details on the \`getsockopt()\` call are found below:
 \`\`\`c
 // wait for the socket to become writable
 int write_status = select(sock + 1, NULL, &sock_set, NULL, &timeout);
-if(write_status == 0){  // timeout expired with no answer
-    port_state = "FILTERED";
-}else if(write_status > 0){ // connection attempt to the port finished
-    // retrieve the connect outcome off the socket
-    int result;
-    socklen_t len = sizeof(result);
-    getsockopt(sock, SOL_SOCKET, SO_ERROR, &result, &len);
 
-    if(result == 0){
-        port_state = "OPEN";
-    }else{
-        port_state = "CLOSED";
-    }
+if(write_status == 0){  // timeout expired with no answer
+  port_state = "FILTERED";
+}else if(write_status > 0){ // connection attempt to the port finished
+  // retrieve the connect outcome off the socket
+  int result;
+  socklen_t len = sizeof(result);
+  getsockopt(sock, SOL_SOCKET, SO_ERROR, &result, &len);
+
+  if(result == 0){
+    port_state = "OPEN";
+  }else{
+    port_state = "CLOSED";
+  }
 }
 \`\`\`
 
 - \`getsockopt(sock, SOL_SOCKET, SO_ERROR, ...)\` hands back an error code which helps determine whether the port is **OPEN** or **CLOSED**
-    - if the retrieved error is \`0\`, the port is **OPEN**
-    - if it's non-zero, the port is **CLOSED**
+  - If the retrieved error is \`0\`, the port is **OPEN**
+  - If it's non-zero, the port is **CLOSED**
 
 ## Wrapping Up
 To test the scanner, I ran it against a local target with a service listening on a known port. As expected, it reported that port as **OPEN** and the surrounding ports as **CLOSED**, and it returned almost instantly instead of waiting on the kernel's timeout. I also passed in an invalid IP address to make sure the scanner stops early with a clear message instead of quietly scanning the wrong target.
