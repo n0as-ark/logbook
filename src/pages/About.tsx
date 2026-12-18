@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 
 const currentlyLearning = [
   "C++",
+  "C",
   "Data Structures",
   "Operating Systems",
   "Networking",
@@ -10,9 +11,9 @@ const currentlyLearning = [
 ];
 
 const programmingSkills = [
-  "Python", "Java", "C++", "Git",
+  "Python", "Java", "C++", "C", "Git",
 ];
-const studyingSkills = ["C++", "Data Structures", "Networking", "OS", "Cryptography"];
+const studyingSkills = ["C++", "C", "Data Structures", "Networking", "OS", "Cryptography"];
 const priorSkills = ["Actuarial Science", "Statistics", "Risk Modeling"];
 const projects = [
   {
