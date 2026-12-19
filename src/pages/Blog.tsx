@@ -28,6 +28,7 @@ const Blog = () => {
         const matchesTag = activeTag === null || post.tags.includes(activeTag);
         return matchesSearch && matchesTag;
       })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [search, activeTag]);
 
   const totalPages = Math.ceil(filteredPosts.length / POSTS_PER_PAGE);
