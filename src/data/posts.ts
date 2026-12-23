@@ -4434,5 +4434,125 @@ With all three states working, the scanner can now name each port as **OPEN**, *
 
 > 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner_v2.c).
 `,
-  }
+  },
+  {title: 'Learning Network Security: Concurrent Port Scanning with Batches and select()',
+slug: "concurrent-batched-port-scanner",
+date: "2026-12-23",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "Making the port scanner concurrent by starting a whole batch of non-blocking connects at once and waiting on them together with select().",
+readTime: "6 min",
+snippet: `for(int base = start_port; base <= end_port; base += BATCH_SIZE){
+    struct conn batch[BATCH_SIZE];  // this batch's connections
+    int pending_count = 0;          // number of pending connects
+
+    for(int port = base; port < base + BATCH_SIZE && port <= end_port; port++){
+        ...
+    }
+    ...
+}
+`,
+content: `In my [previous post](https://n0as-ark.github.io/logbook/blog/non-blocking-three-state-port-scanner), I gave the scanner a one-second timeout that capped each connection at a maximum of one second. Compared to the very first version, which let the OS decide how long to wait, it noticeably cut down the scanner's wait time. However, if the scanner has to scan a large number of ports, say 1,000, those one-second waits start to stack up, because v2 still handles one port at a time. 
+
+To make the scanner more efficient, **concurrency** is introduced in the new version.
+This time, the way a scan is completed shifts from "create one socket, start it, wait, classify, repeat" to "create a **whole batch** of non-blocking connects at once, put the **pending ones** into an \`fd_set\`, wait on them together, classify each port, close everything, and repeat with the next batch."
+
+Because all the non-blocking connects in a batch run during the same one-second window, the long series of one-second waits collapses into just one wait per batch. The 1,000 ports from earlier, which could take up to 1,000 seconds one at a time, now finish in only a few seconds. And scanning the full range of 65,536 ports drops from as much as 18 hours to about five minutes.
+
+Now that the scanner deals with a batch of connects instead of a single one, a few changes were needed:
+- **A new way to track many sockets**: a struct holds each connection's fd, port, and state, and an array of these structs holds the whole batch.
+- **Tracking the highest descriptor**: the previous version (v2) passed \`sock + 1\` as \`nfds\` in the \`select()\` call because it had only one socket. With many sockets, the new version finds the largest **fd** in the batch and passes \`max_fd + 1\`.
+- **A deadline for the whole batch instead of a fresh timeout per call**: because the scanner now calls \`select()\` more than once in its wait phase, and \`select()\` returns as soon as any socket is ready, each batch gets a single deadline, and every \`select()\` call is given only the remaining time. (Because I'm working on macOS, \`select()\` doesn't reduce the timeout value automatically, so the remaining time has to be recomputed on each pass.)
+- **A batch size that stays under both the count limit (\`ulimit\`) and number limit (\`FD_SETSIZE\`)**
+
+To begin with, I chose a batch size of 200, so the first batch scans ports 1-200, the second batch scans 201-400, and so on. To make this work, the **port loop** from the previous version now sits inside an outer loop that steps through the range one batch at a time:
+\`\`\`c
+for(int base = start_port; base <= end_port; base += BATCH_SIZE){
+    struct conn batch[BATCH_SIZE];  // this batch's connections
+    int count = 0;                  // how many sockets actually created
+    int pending_count = 0;          // number of pending connects
+
+    // start a non-blocking connect for each port in this batch
+    for(int port = base; port < base + BATCH_SIZE && port <= end_port; port++){
+        ...
+    }
+    ...
+}
+\`\`\`
+
+The other major change is in the **wait phase**, where the scanner now stores all the **pending connects** in a set and waits on them together until the deadline. Since each batch gets a one-second budget, the scanner computes the remaining time on every pass, which is what the \`select()\` call needs. Here is the wait phase with more details:
+\`\`\`c
+void wait_batch(struct conn *batch, int count, int pending_count){
+    struct timeval start;
+    gettimeofday(&start, NULL);
+
+    while(pending_count > 0){
+        // calculate the remaining time
+        struct timeval now;
+        gettimeofday(&now, NULL);
+        long elapsed_us = (now.tv_sec - start.tv_sec) * 1000000L
+                        + (now.tv_usec - start.tv_usec);
+        long remaining_us = TIMEOUT_SECONDS * 1000000L - elapsed_us;
+        if(remaining_us <= 0) break;
+
+        struct timeval timeout;
+        timeout.tv_sec = remaining_us / 1000000;
+        timeout.tv_usec = remaining_us % 1000000;
+
+        // build a set from every pending socket
+        fd_set sock_set;
+        FD_ZERO(&sock_set);
+        int max_fd = 0;
+        for(int i = 0; i < count; i++){
+            if(batch[i].state == NULL){
+                FD_SET(batch[i].fd, &sock_set);
+                if(batch[i].fd > max_fd) max_fd = batch[i].fd;
+            }
+        }
+
+        int ready = select(max_fd + 1, NULL, &sock_set, NULL, &timeout);
+        if(ready == 0) break;
+
+        if(ready > 0){
+            for(int i = 0; i < count; i++){
+                if(batch[i].state == NULL && FD_ISSET(batch[i].fd, &sock_set)){
+                    batch[i].state = socket_outcome(batch[i].fd);
+                    pending_count--;
+                }
+            }
+        }
+    }
+
+    // leftovers (silent pending) are filtered
+    for(int i = 0; i < count; i++)
+        if(batch[i].state == NULL)
+            batch[i].state = "FILTERED";
+}
+\`\`\`
+Notes:
+- \`max_fd\` keeps track of the highest descriptor number in the set so that \`select()\` scans far enough to check every pending socket.
+- any socket still pending after the one-second window is marked **FILTERED**, since neither a RST nor an acceptance ever came back.
+
+Since there are now many ports to report and many sockets to close, both are handled in a loop:
+\`\`\`c
+void report_and_close(struct conn *batch, int count){
+    for(int i = 0; i < count; i++){
+        printf("Port %d is %s\n", batch[i].port, batch[i].state);
+        close(batch[i].fd);
+    }
+}
+\`\`\`
+
+Putting all of this in \`main()\` would have made it long and hard to follow, so I split the code into a few functions to keep the overall structure clean.
+
+## Wrapping Up
+
+I tested this version the same way as the last one, against a local target running a known service, and confirmed it still reports **OPEN**, **CLOSED**, and **FILTERED** correctly, this time across several batches once the port range is larger than the batch size. The invalid-IP check from the previous version carries over and still stops the program early on a bad address.
+
+The real gain in this version is speed, and it only shows up when ports are **FILTERED**, since those are the ones that force the full one-second wait. On a target with **FILTERED** ports, the earlier version waits a second for each one in turn, while this version waits once per batch for all of them together. For a range with many **FILTERED** ports, that is the difference between minutes and seconds.
+
+With concurrency in place, the scanner does what I set out to build, covering a wide range of ports quickly, telling the three states apart, and staying within the system's limits by working in batches. In the next post, I will move from probing a target to inspecting the traffic itself and start building a packet sniffer.
+
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner_v3.c).
+`,
+  },
 ];
