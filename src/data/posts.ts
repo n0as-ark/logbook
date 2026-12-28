@@ -4564,7 +4564,7 @@ readTime: "8 min",
 snippet: `// open a live capture session that captures whole packets
 pcap_t *handle = pcap_open_live(device, MAX_PACKET, 1, TIMEOUT_MS, errbuf);
   if(handle == NULL){
-    fprintf(stderr, "Could not open %s: %s\n", device, errbuf);
+    fprintf(stderr, "Could not open %s: %s", device, errbuf);
     return 1;
   }
 `,
