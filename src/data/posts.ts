@@ -4555,4 +4555,139 @@ With concurrency in place, the scanner does what I set out to build, covering a 
 > 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Port%20Scanners/scanner_v3.c).
 `,
   },
+  {title: 'Learning Network Security: Building a Packet Sniffer with libpcap',
+slug: "packet-sniffer-libcap",
+date: "2026-12-23",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "Building a small packet sniffer in C with libpcap that reads each packet off the wire and prints its source, destination, and protocol.",
+readTime: "8 min",
+snippet: `// open a live capture session that captures whole packets
+pcap_t *handle = pcap_open_live(device, MAX_PACKET, 1, TIMEOUT_MS, errbuf);
+  if(handle == NULL){
+    fprintf(stderr, "Could not open %s: %s\n", device, errbuf);
+    return 1;
+  }
+`,
+content: `In my [previous post](https://n0as-ark.github.io/logbook/blog/concurrent-batched-port-scanner), I finished the port scanner, which probes a target to find out which of its ports are open. This time I am moving in the other direction, from sending probes to a target to watching the traffic that is already flowing. The project is a packet sniffer, a program that captures packets off the network and prints out what it sees. In a way it is a small version of tcpdump, the tool I have been using to watch traffic on my honeypot.
+
+To capture packets I used **libpcap**, the same library tcpdump itself is built on. It handles the low-level work of pulling packets off an interface, which lets me focus on reading them and making sense of what is there.
+
+## How a packet is laid out
+
+To pull a packet apart, I first had to understand how one is laid out. A packet is a set of nested headers, like envelopes inside envelopes. The outermost is the Ethernet header, inside it sits the IP header, and inside that sits the transport header for TCP or UDP, followed by the data:
+\`\`\`
+byte 0                      byte 14                      byte 14 + IP header length
+|                           |                            |
++---------------------------+----------------------------+----------------+------+
+|      Ethernet header      |         IP header          | TCP/UDP header | data |
+|        (14 bytes)         |        (20+ bytes)         |                |      |
++---------------------------+----------------------------+----------------+------+
+| dst MAC | src MAC | type |
+|   6 B   |   6 B   |  2 B |
+\`\`\`
+The Ethernet header is always exactly 14 bytes, made of three parts:
+- 6 bytes for the destination MAC address
+- 6 bytes for the source MAC address
+- 2 bytes for the EtherType
+
+Because that header is a fixed size, the IP header always begins 14 bytes into the packet, which is a number my code relies on later. The EtherType field tells me what is inside the frame, where \`0x0800\` means **IPv4**.
+
+## Opening the interface
+
+To begin with, I open a capture session on a network interface. An interface is the point where the computer connects to a network, like \`en0\` for wifi. I take the interface name from the command line and open it with \`pcap_open_live\`:
+\`\`\`c
+char errbuf[PCAP_ERRBUF_SIZE];  // libpcap writes any error message here
+
+pcap_t *handle = pcap_open_live(device, MAX_PACKET, 1, TIMEOUT_MS, errbuf);
+
+if(handle == NULL){
+  fprintf(stderr, "Could not open %s: %s\n", device, errbuf);
+  return 1;
+}
+
+if(pcap_datalink(handle) != DLT_EN10MB){
+  fprintf(stderr, "Only Ethernet interfaces are supported (%s is not one).\n", device);
+  pcap_close(handle);
+  return 1;
+}
+\`\`\`
+\`pcap_open_live\` returns a handle I use for everything after. Its arguments are:
+- **device**: the interface name
+- **MAX_PACKET**: the snapshot length, 65535, which is large enough to capture whole packets
+- **1**: promiscuous mode turned on
+- **TIMEOUT_MS**: a read timeout in milliseconds
+- **errbuf**: a buffer where libpcap writes the reason if the call fails
+
+The check with \`pcap_datalink\` confirms the interface is **Ethernet**. This matters because my parsing assumes the <u>fixed 14-byte Ethernet header</u>, and that assumption only holds for an Ethernet link. An interface like loopback uses a different header format, so I bail out rather than misread it.
+
+## Capturing and reading each packet
+
+With the interface open, \`pcap_loop\` runs the capture loop and calls my function once for every packet:
+\`\`\`c
+pcap_loop(handle, 0, got_packet, NULL);     // 0 means capture forever
+\`\`\`
+I do not write the loop myself. I hand \`pcap_loop\` my function and it calls it back for each packet, a pattern called a **callback**. The callback has a fixed shape that libpcap requires:
+\`\`\`c
+void got_packet(u_char *user, const struct pcap_pkthdr *header, const u_char *packet){
+  // frame begins with the Ethernet header
+  struct ether_header *eth = (struct ether_header *)packet;
+
+  // only handle IPv4; skip everything else
+  if(ntohs(eth->ether_type) != ETHERTYPE_IP)
+    return;
+
+  // IP header sits right after the 14-byte Ethernet header
+  struct ip *ip_hdr = (struct ip *)(packet + 14);
+
+  // identify the protocol
+  const char *protocol;
+  switch(ip_hdr->ip_p){
+    case IPPROTO_TCP:   protocol = "TCP"; break;
+    case IPPROTO_UDP:   protocol = "UDP"; break;
+    case IPPROTO_ICMP:  protocol = "ICMP"; break;
+    default:            protocol = "other"; break;
+  }
+
+  // print source first, then destination
+  // each inet_ntoa result is used before the next call overwrites its shared buffer
+  printf("%s -> ", inet_ntoa(ip_hdr->ip_src));
+  printf("%s  [%s]\n", inet_ntoa(ip_hdr->ip_dst), protocol);
+}
+\`\`\`
+The three arguments come from libpcap:
+- **user**: an optional pointer I passed through and do not use
+- **header**: metadata about the capture, such as the timestamp and length
+- **packet**: a pointer to the raw bytes of the packet
+
+Note: those raw bytes use the type \`u_char\`, which is an **unsigned** one-byte value, so each byte reads as a plain number from 0 to 255. A plain char can be signed on some systems, which would make a byte above 127 read as a negative number and quietly break the parsing, so unsigned is the right choice for data off the wire.
+
+I parse each layer by pointing a struct at the right spot in the bytes, so its fields line up with the real header. I point a \`struct ether_header\` at the start and read the EtherType, running it through \`ntohs\` first because the value is stored in network byte order while my machine is not. If it is not IPv4 I return and skip the packet. Otherwise I move 14 bytes past the Ethernet header, point a \`struct ip\` there, and read the source address, destination address, and protocol. The addresses come out through \`inet_ntoa\`, which turns the binary address into a readable string. One small trap is that \`inet_ntoa\` reuses a single internal buffer, so calling it twice in one printf would make both ends print the same address. Printing the source and destination in two separate steps avoids that.
+
+## Testing it
+
+I compiled the sniffer and ran it with the following lines:
+\`\`\`console
+gcc sniffer_v1.c -o sniffer -lpcap
+sudo ./sniffer en0
+\`\`\`
+Then, to create traffic, I used \`curl\` and \`ping\` in a second terminal while the sniffer was running.
+
+The result was what I intended. Running \`sudo ./sniffer en0\` and making a few requests produced lines like these, each showing the source address, the destination address, and the protocol:
+\`\`\`console
+192.168.1.72 -> 142.250.80.46   [TCP]
+142.250.80.46 -> 192.168.1.72   [TCP]
+192.168.1.72 -> 192.168.1.1     [UDP]
+\`\`\`
+- The TCP lines were the handshake and data for the web request
+- The UDP lines were background traffic such as DNS. 
+
+The protocols were labeled correctly and the addresses matched what I expected, so the sniffer was reading the headers properly.
+
+## Wrapping Up
+
+This first version captures packets off an interface and prints the source, destination, and protocol for every IPv4 packet it sees. It is a small tool, but it already shows the core of how a sniffer works, which is opening an interface, letting libpcap hand over each packet, and reading the layered headers by pointing structs at the right offsets. In the next post, I will parse the TCP and UDP headers to pull out the ports, so each line shows which service the traffic is going to, not just which machines are talking.
+
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v1.c).
+`,
+  },
 ];
