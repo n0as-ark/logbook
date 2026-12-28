@@ -4557,7 +4557,7 @@ With concurrency in place, the scanner does what I set out to build, covering a 
   },
   {title: 'Learning Network Security: Building a Packet Sniffer with libpcap',
 slug: "packet-sniffer-libcap",
-date: "2026-12-23",
+date: "2026-12-28",
 tags: ["C", "Networking", "Projects", "Security"],
 excerpt: "Building a small packet sniffer in C with libpcap that reads each packet off the wire and prints its source, destination, and protocol.",
 readTime: "8 min",
