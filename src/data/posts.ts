@@ -4690,4 +4690,88 @@ This first version captures packets off an interface and prints the source, dest
 > 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v1.c).
 `,
   },
+  {title: 'Learning Network Security: Reading TCP and UDP Ports from Packets',
+slug: "packet-sniffer-ports",
+date: "2026-12-29",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "The second version of the packet sniffer parses the TCP and UDP headers to pull out the source and destination ports, so each line shows which service the traffic is for and not just which machines are talking.",
+readTime: "5 min",
+snippet: `struct ip *ip_hdr = (struct ip *)(packet + 14);
+// ip_hl is measured in 32-bit words
+int ip_header_len = ip_hdr->ip_hl * 4;
+// transport header start
+const u_char *transport = packet + 14 + ip_header_len;
+`,
+content: `In my [previous post](https://n0as-ark.github.io/logbook/blog/packet-sniffer-libcap), I built a packet sniffer that captures live traffic and prints the source, destination, and protocol for every IPv4 packet it sees. This time I wanted the sniffer to show more than just which machines are talking, so my plan was to parse the TCP and UDP headers and pull out the ports. Since ICMP and other protocols have no ports, their output stays the same as in v1.
+
+The first change was in how I find the transport header. In v1 I reached the IP header with a fixed \`packet + 14\`, because the Ethernet header is always 14 bytes. The transport header is trickier, because it sits after the IP header, and the IP header is not a fixed size. So I had to compute the IP header length and add it to the offset:
+\`\`\`c
+int ip_header_len = ip_hdr->ip_hl * 4;
+const u_char *transport = packet + 14 + ip_header_len;      // transport header start
+\`\`\`
+- The \`ip_hl\` field (the "header length") is measured in **32-bit words**, not bytes, so the actual byte length is \`ip_hl * 4\`
+
+The rest of the changes are all inside the \`got_packet\` function:
+\`\`\`c
+int src_port = 0, dst_port = 0;
+bool has_ports = false;
+
+// identify the protocol
+const char *protocol;
+switch(ip_hdr->ip_p){
+  case IPPROTO_TCP:   {
+    protocol = "TCP"; 
+    struct tcphdr *tcp_hdr = (struct tcphdr *)transport;
+    src_port = ntohs(tcp_hdr->th_sport);
+    dst_port = ntohs(tcp_hdr->th_dport);
+    has_ports = true; 
+    break;
+  }
+  case IPPROTO_UDP:   {
+    protocol = "UDP"; 
+    struct udphdr *udp_hdr = (struct udphdr *)transport;
+    src_port = ntohs(udp_hdr->uh_sport);
+    dst_port = ntohs(udp_hdr->uh_dport);
+    has_ports = true; 
+    break;
+  }
+  case IPPROTO_ICMP:  protocol = "ICMP"; break;
+  default:            protocol = "other"; break;
+}
+\`\`\`
+- \`src_port\` and \`dst_port\` are filled in only when the protocol is **TCP** or **UDP**
+- \`has_ports\` records whether this packet has ports, so the print step knows which format to use
+
+Finally, I changed the output so TCP and UDP lines include the ports while the others stay as they were:
+\`\`\`c
+// print source first, then destination
+// each inet_ntoa result is used before the next call overwrites its shared buffer
+if(has_ports){
+  // print "src_ip:src_port -> dst_ip:dst_port    [protocol]"
+  printf("%s:%d -> ", inet_ntoa(ip_hdr->ip_src), src_port);
+  printf("%s:%d   [%s]\n", inet_ntoa(ip_hdr->ip_dst), dst_port, protocol);
+
+}else{
+  // print "src_ip -> dst_ip    [protocol]"
+  printf("%s -> ", inet_ntoa(ip_hdr->ip_src));
+  printf("%s  [%s]\n", inet_ntoa(ip_hdr->ip_dst), protocol);
+}
+\`\`\`
+
+## Testing it
+Similar to how I tested my v1, I compiled and ran the new sniffer, then generated traffic to confirm it handles each protocol correctly. The output looked like this:
+\`\`\`console
+192.168.200.104:63352 -> 160.79.104.10:443   [TCP]
+180.182.54.1:53 -> 192.168.200.104:22382   [UDP]
+8.8.8.8 -> 192.168.200.104  [ICMP]
+\`\`\`
+- Port numbers showed up as intended for TCP and UDP
+- Only the source and destination addresses were shown for ICMP, with no ports
+
+## Wrapping Up
+With this change the sniffer shows the ports, so each line now tells me which service the traffic is for and not just which machines are involved. Seeing :443 on a web request or :53 on a DNS lookup makes the output much more useful, since the port is often what identifies what is actually happening. The main thing I took from this version was how the headers stack, where a fixed Ethernet header leads into a variable length IP header, and how I have to read one header to find where the next one begins. In the next post, I will add a filter so the sniffer can capture only the traffic I care about, such as a single port or host, rather than everything on the interface.
+
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v2.c).
+ `,
+  },
 ];
