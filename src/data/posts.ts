@@ -4780,8 +4780,7 @@ date: "2026-12-30",
 tags: ["C", "Networking", "Projects", "Security"],
 excerpt: "The third version of the packet sniffer adds an optional BPF filter, so it can capture only the traffic you ask for, such as a single port, host, or protocol, using the same expression syntax as tcpdump.",
 readTime: "3 min",
-snippet: `
-if(pcap_compile(handle, &fp, filter, 1, PCAP_NETMASK_UNKNOWN) == -1){
+snippet: `if(pcap_compile(handle, &fp, filter, 1, PCAP_NETMASK_UNKNOWN) == -1){
   fprintf(stderr, "Filter error: %s\n", pcap_geterr(handle));
   pcap_close(handle);
   return 1;
