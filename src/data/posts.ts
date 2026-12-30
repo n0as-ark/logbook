@@ -4774,4 +4774,77 @@ With this change the sniffer shows the ports, so each line now tells me which se
 > 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v2.c).
  `,
   },
+  {title: 'Learning Network Security: Filtering Packets with a BPF',
+slug: "packet-sniffer-filter",
+date: "2026-12-30",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "The third version of the packet sniffer adds an optional BPF filter, so it can capture only the traffic you ask for, such as a single port, host, or protocol, using the same expression syntax as tcpdump.",
+readTime: "3 min",
+snippet: `
+if(pcap_compile(handle, &fp, filter, 1, PCAP_NETMASK_UNKNOWN) == -1){
+  fprintf(stderr, "Filter error: %s\n", pcap_geterr(handle));
+  pcap_close(handle);
+  return 1;
+}
+`,
+content: `In my [previous post](https://n0as-ark.github.io/logbook/blog/packet-sniffer-ports), I modified the sniffer to show the port numbers for TCP and UDP packets. That made the output more informative than v1, which only showed the source, destination, and protocol. But while testing, I kept running into a problem where my TCP lines got buried under a flood of background UDP traffic from my machine. To cut through that noise and watch only the traffic I care about, I decided to add a filter.
+
+Because the filter is optional, the program can now accept either 2 or 3 arguments. This change requires the usage message in the main function to change as well:
+\`\`\`c
+if(argc != 2 && argc != 3){  // need an interface, with an optional filter
+  fprintf(stderr, "Usage: %s <interface> [filter]\n", argv[0]);
+  return 1;
+}
+const char *device = argv[1];   // interface name
+const char *filter = (argc == 3) ? argv[2] : NULL;      // optional filter
+\`\`\`
+The filter comes in as \`argv[2]\` when it is given, and \`filter\` is left as \`NULL\` when it is not, which is how the rest of the code knows whether to apply one.
+
+## Applying the filter
+
+With the filter read from the arguments, the next step is to actually apply it. A filter here is a **BPF** (Berkeley Packet Filter), a small program that runs in the kernel and decides which packets get passed up to my program. So the filtering happens before packets ever reach my code, which is the same mechanism **tcpdump** uses. I apply it only when a filter was given:
+\`\`\`c
+// apply a filter if it was provided
+if(filter != NULL){
+  struct bpf_program fp;
+
+  if(pcap_compile(handle, &fp, filter, 1, PCAP_NETMASK_UNKNOWN) == -1){
+    fprintf(stderr, "Filter error: %s\n", pcap_geterr(handle));
+    pcap_close(handle);
+    return 1;
+  }
+  if(pcap_setfilter(handle, &fp) == -1){
+    fprintf(stderr, "Filter error: %s\n", pcap_geterr(handle));
+    pcap_close(handle);
+    return 1;
+  }
+        
+  pcap_freecode(&fp);     // free the memory allocated for the compiled filter
+}
+\`\`\`
+- \`pcap_compile\` turns the filter string into a compiled program stored in \`fp\`
+- \`pcap_setfilter\` applies that program to the capture handle
+- \`pcap_freecode\` frees the compiled program once it is set
+
+If either step fails, I print the reason with \`pcap_geterr\`, which is how these calls report their errors, and exit. The whole block is guarded by \`if(filter != NULL)\`, so running without a filter still captures everything, exactly like v2.
+Nothing in \`got_packet\` changed, since the filter only decides which packets arrive, not how I read them.
+
+## Testing it
+I built and ran the sniffer with a few different filters to confirm each one narrows the capture correctly. Running it with a port filter and making a web request over HTTP showed only the matching traffic:
+\`\`\`console
+Packet Sniffers % sudo ./sniffer en0 "tcp port 80"
+192.168.200.104:63501 -> 93.184.216.34:80   [TCP]
+93.184.216.34:80 -> 192.168.200.104:63501   [TCP]
+\`\`\`
+Everything that would normally scroll past, especially the UDP background, was gone. Filtering on \`icmp\` while running \`ping\` showed only the ICMP lines, and running with no filter at all still captured everything like before. I also tried a nonsense filter to confirm the error handling, and the program printed the error and exited instead of running:
+\`\`\`console
+Packet Sniffers % sudo ./sniffer en0 "not a real filter"
+Filter error: can't parse filter expression: syntax error
+\`\`\`
+
+## Wrapping Up
+The filter turns the sniffer into something I can point at a specific question. Instead of capturing everything and losing the traffic I want in the background noise, I can ask for a single port, host, or protocol, using the same expression syntax I already know from **tcpdump**. That finally fixes the problem I hit back in the previous versions. The main thing I took from this version is how much of the work can happen down in the kernel before a packet ever reaches my code, which is simpler and more efficient than sorting it out by hand.
+
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v3.c).`,
+  },
 ];
