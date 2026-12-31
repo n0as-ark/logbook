@@ -4846,4 +4846,88 @@ The filter turns the sniffer into something I can point at a specific question. 
 
 > 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v3.c).`,
   },
+  {title: 'Learning Network Security: Comparing My Scanner and Sniffer to nmap and tcpdump',
+slug: "scanner-and-sniffer-vs-nmap-tcpdump",
+date: "2026-12-31",
+tags: ["C", "Networking", "Projects", "Security"],
+excerpt: "I measured my port scanner and packet sniffer against nmap and tcpdump, timing them, checking their accuracy, and comparing what they captured.",
+readTime: "5 min",
+snippet: `python3 -m http.server 8080 --bind 127.0.0.1
+for i in $(seq 1 10); do
+  /usr/bin/time -p ./scanner 127.0.0.1 1 10000 >/dev/null
+done 2> my_scanner_times.txt
+}
+`,
+content: `Over the past few weeks I built a port scanner and a packet sniffer in C, each across three versions. Once they worked, I wanted to know how they compared to the tools people actually use, nmap for scanning and tcpdump for capture. I did not expect to match tools that have been developed for decades, but I wanted a concrete measurement of where mine stand and some sense of why. Since my background is in statistics, I ran repeated trials instead of single runs and looked at the spread as well as the average.
+
+## My scanner against nmap
+
+### Speed
+
+I scanned ports 1 through 10000 on my own machine (127.0.0.1), ten times with each tool, and timed every run.
+
+- My scanner: mean 0.094s, standard deviation 0.016
+- nmap: mean 0.129s, standard deviation 0.024
+
+My scanner was faster and a little more consistent. I did not trust that at first, so it is worth explaining why it happened before anyone reads too much into it.
+
+Loopback is the easiest target a scanner like mine can get. Every port on 127.0.0.1 either accepts the connection right away or refuses it right away with a reset, so nothing is ever silently dropped and my scanner never waits on a timeout. Waiting on timeouts is where a simple connect scanner usually loses its time, and this test never puts it in that position. nmap, meanwhile, is doing a lot that I am not, including host discovery, service lookups, adaptive timing, and retransmission. On a local scan none of that helps, but it is what lets nmap stay reliable on real networks where packets get filtered or dropped.
+
+So I won this benchmark under the conditions that suited me best. On a remote network with filtered ports and packet loss I would expect the result to flip, because nmap's timing logic would start to matter and my fixed one second timeout would start to hurt. The measurement is real, but it only describes the easy case.
+
+The difference did hold up, at least. About 0.035 seconds separated the two tools, which is several times larger than the run to run variation in either one, so it was consistent across all ten trials rather than down to a single fast run.
+
+### Accuracy
+
+A fast scan is worthless if it reports the wrong ports, so I also compared what each tool found open, and both landed on the same four:
+\`\`\`console
+Port 5000 is OPEN
+Port 7000 is OPEN
+Port 8021 is OPEN
+Port 8080 is OPEN
+\`\`\`
+
+\`\`\`console
+5000/tcp open  upnp
+7000/tcp open  afs3-fileserver
+8021/tcp open  ftp-proxy
+8080/tcp open  http-proxy
+\`\`\`
+
+The only difference is that nmap attached a service name to each port and I did not. That looks like nmap knowing more, and usually it does, but these particular labels deserve a second look. I ran it as a plain connect scan with no version detection, so the names come from a static port table rather than from anything nmap checked. Some are wrong for my machine. 5000 and 7000 are macOS Control Center and AirPlay, and 8080 was the Python web server I had started myself. My scanner does not try to name anything. It tells me the port is reachable and leaves it there. nmap is still more useful, since even an approximate label helps, but the labels are guesses here, and I would rather say so than let the output look more authoritative than it is.
+
+## My sniffer against tcpdump
+
+### Completeness
+
+For the sniffer, the first thing I wanted to know was whether it actually sees every packet or misses some without showing it.
+
+I ran my sniffer and tcpdump at the same time, both filtering for ICMP, and sent a hundred pings through. Both recorded 204 packets. My sniffer missed nothing that tcpdump caught.
+
+This number did not come out cleanly at first, and I think the reason is worth noting. On my first attempts the sniffer showed 123 packets against tcpdump's 200, and I assumed it was dropping traffic. However, when I sent the output to a file, C buffered it, holding lines in memory and writing them in large blocks, and when I stopped the program with Ctrl C the last block was never flushed. The packets were captured but never written, so one line to turn buffering off fixed it and the counts matched on the next run:
+\`\`\`c
+setvbuf(stdout, NULL, _IONBF, 0);
+\`\`\`
+
+I only caught this because tcpdump disagreed with me. On its own my sniffer looked like it was working, and I would have trusted a count that was wrong with nothing to flag it.
+
+### Protocol distribution
+
+Once I trusted the counts, I let the sniffer run on ordinary traffic for a while and sorted what it saw by protocol.
+
+- TCP: 553 packets (45.7%)
+- UDP: 644 packets (53.3%)
+- ICMP: 12 packets (1.0%)
+
+Every packet landed in one of the three, with nothing left over, which told me the parsing was handling all of it. What surprised me was that UDP came out ahead of TCP. I had expected TCP to dominate, since that is what I associate with the web, but much of that traffic has shifted to UDP through QUIC and HTTP/3, alongside DNS and the usual background service chatter. I cannot say which application sent which packet, so I am only reporting the split I saw, but it fits how traffic is actually shaped now better than my assumption did.
+
+## Takeaway
+
+The analysis gave me a better sense of how far my versions are from the tools people actually use.
+
+Mine do fine in the easy cases, when the traffic is light and nothing is being filtered or dropped. The gap is everything those cases leave out, like filtered ports, packet loss, and the long list of awkward conditions that nmap and tcpdump have handled for years. That is where their extra complexity goes, and running my own versions next to them is what made the reason for that complexity clear to me.
+
+The comparison also did two things I did not plan for. It found a bug in my code by disagreeing with it, and it corrected an assumption I had about what normal traffic even looks like. For a project meant mainly to teach me, that was more useful than the benchmark.
+`,
+  },
 ];
