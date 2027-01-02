@@ -4844,7 +4844,8 @@ Filter error: can't parse filter expression: syntax error
 ## Wrapping Up
 The filter turns the sniffer into something I can point at a specific question. Instead of capturing everything and losing the traffic I want in the background noise, I can ask for a single port, host, or protocol, using the same expression syntax I already know from **tcpdump**. That finally fixes the problem I hit back in the previous versions. The main thing I took from this version is how much of the work can happen down in the kernel before a packet ever reaches my code, which is simpler and more efficient than sorting it out by hand.
 
-> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v3.c).`,
+> 🔗 **Code:** The full implementation is available on [GitHub](https://github.com/n0as-ark/network-security-projects/blob/main/Packet%20Sniffers/sniffer_v3.c).
+ > → **Next up:** [Learning Network Security: Comparing My Scanner and Sniffer to nmap and tcpdump](https://n0as-ark.github.io/logbook/blog/scanner-and-sniffer-vs-nmap-tcpdump)`,
   },
   {title: 'Learning Network Security: Comparing My Scanner and Sniffer to nmap and tcpdump',
 slug: "scanner-and-sniffer-vs-nmap-tcpdump",
@@ -4856,7 +4857,6 @@ snippet: `python3 -m http.server 8080 --bind 127.0.0.1
 for i in $(seq 1 10); do
   /usr/bin/time -p ./scanner 127.0.0.1 1 10000 >/dev/null
 done 2> my_scanner_times.txt
-}
 `,
 content: `Over the past few weeks I built a port scanner and a packet sniffer in C, each across three versions. Once they worked, I wanted to know how they compared to the tools people actually use, nmap for scanning and tcpdump for capture. I did not expect to match tools that have been developed for decades, but I wanted a concrete measurement of where mine stand and some sense of why. Since my background is in statistics, I ran repeated trials instead of single runs and looked at the spread as well as the average.
 
